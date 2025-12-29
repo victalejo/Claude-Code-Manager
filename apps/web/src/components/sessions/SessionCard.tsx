@@ -2,9 +2,13 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { PlanViewer } from './PlanViewer';
+import { PlanEditor } from './PlanEditor';
+import { PlanActions } from './PlanActions';
 import { X, Send, Square } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Session } from '@claude-manager/shared';
+import { api } from '@/lib/api';
+import type { Session, Plan } from '@claude-manager/shared';
 
 interface SessionCardProps {
   session: Session;
@@ -14,6 +18,9 @@ interface SessionCardProps {
 export function SessionCard({ session, onClose }: SessionCardProps) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<any[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
   const terminalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,6 +29,22 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
       terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
     }
   }, [messages]);
+
+  useEffect(() => {
+    // Cargar planes existentes
+    const loadPlans = async () => {
+      try {
+        const response = await api.getSessionPlans(session.id);
+        if (response.success) {
+          setPlans(response.data.plans);
+        }
+      } catch (error) {
+        console.error('Error loading plans:', error);
+      }
+    };
+
+    loadPlans();
+  }, [session.id]);
 
   const handleSend = () => {
     if (!input.trim()) return;
@@ -39,6 +62,66 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
     // TODO: Send interrupt via WebSocket
     console.log('Interrupt session', session.id);
   };
+
+  const handleApprovePlan = async (plan: Plan) => {
+    setIsProcessing(true);
+    try {
+      await api.approvePlan(plan.id);
+      // Actualizar estado del plan localmente
+      setPlans((prev) =>
+        prev.map((p) =>
+          p.id === plan.id
+            ? { ...p, status: 'approved' as const, approvedAt: new Date() }
+            : p
+        )
+      );
+    } catch (error) {
+      console.error('Error approving plan:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRejectPlan = async (plan: Plan) => {
+    setIsProcessing(true);
+    try {
+      await api.rejectPlan(plan.id);
+      // Actualizar estado del plan localmente
+      setPlans((prev) =>
+        prev.map((p) => (p.id === plan.id ? { ...p, status: 'rejected' as const } : p))
+      );
+    } catch (error) {
+      console.error('Error rejecting plan:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleEditPlan = (plan: Plan) => {
+    setEditingPlan(plan);
+  };
+
+  const handleSavePlan = async (content: string) => {
+    if (!editingPlan) return;
+
+    try {
+      await api.updatePlan(editingPlan.id, content);
+      // Actualizar plan localmente
+      setPlans((prev) =>
+        prev.map((p) => (p.id === editingPlan.id ? { ...p, content } : p))
+      );
+      setEditingPlan(null);
+    } catch (error) {
+      console.error('Error saving plan:', error);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingPlan(null);
+  };
+
+  // Obtener el plan más reciente pendiente
+  const currentPlan = plans.find((p) => p.status === 'pending');
 
   return (
     <div className="flex h-[600px] flex-col rounded-lg border border-border bg-card">
@@ -103,6 +186,30 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
           </div>
         )}
       </div>
+
+      {/* Plan Section */}
+      {(currentPlan || editingPlan) && (
+        <div className="border-t border-border p-4">
+          {editingPlan ? (
+            <PlanEditor
+              plan={editingPlan}
+              onSave={handleSavePlan}
+              onCancel={handleCancelEdit}
+            />
+          ) : currentPlan ? (
+            <>
+              <PlanViewer plan={currentPlan} />
+              <PlanActions
+                plan={currentPlan}
+                onApprove={() => handleApprovePlan(currentPlan)}
+                onReject={() => handleRejectPlan(currentPlan)}
+                onEdit={() => handleEditPlan(currentPlan)}
+                isProcessing={isProcessing}
+              />
+            </>
+          ) : null}
+        </div>
+      )}
 
       {/* Input */}
       <div className="border-t border-border p-4">

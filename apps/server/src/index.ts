@@ -5,6 +5,7 @@ import { initDb } from './db';
 import projectsRoutes from './routes/projects';
 import sessionsRoutes from './routes/sessions';
 import systemRoutes from './routes/system';
+import plansRoutes from './routes/plans';
 import { handleWebSocket, handleWebSocketClose } from './ws/handler';
 
 const app = new Hono();
@@ -31,6 +32,7 @@ app.get('/', (c) => {
 // API Routes
 app.route('/api/projects', projectsRoutes);
 app.route('/api/sessions', sessionsRoutes);
+app.route('/api/plans', plansRoutes);
 app.route('/api/system', systemRoutes);
 
 const PORT = process.env.PORT || 3001;

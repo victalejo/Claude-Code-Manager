@@ -101,6 +101,40 @@ export class ApiClient {
     });
   }
 
+  // Plans
+  async getSessionPlans(sessionId: string) {
+    return this.request(`/api/plans/${sessionId}/plans`);
+  }
+
+  async getPlan(id: number) {
+    return this.request(`/api/plans/${id}`);
+  }
+
+  async updatePlan(id: number, content: string) {
+    return this.request(`/api/plans/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async approvePlan(id: number) {
+    return this.request(`/api/plans/${id}/approve`, {
+      method: 'POST',
+    });
+  }
+
+  async rejectPlan(id: number) {
+    return this.request(`/api/plans/${id}/reject`, {
+      method: 'POST',
+    });
+  }
+
+  async deletePlan(id: number) {
+    return this.request(`/api/plans/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   // System
   async getSystemStats() {
     return this.request('/api/system/stats');

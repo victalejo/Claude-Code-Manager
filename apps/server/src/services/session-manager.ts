@@ -12,6 +12,8 @@ export class ClaudeSession extends EventEmitter {
   private process: ChildProcess | null = null;
   private claudeSessionId: string | null = null;
   public status: SessionStatus = 'idle';
+  private currentPlanContent: string = '';
+  private isInPlanMode: boolean = false;
 
   constructor(public config: SessionConfig) {
     super();
@@ -87,12 +89,14 @@ export class ClaudeSession extends EventEmitter {
       // Emitir eventos según tipo
       switch (event.type) {
         case 'assistant':
+          this.detectPlanContent(event.message);
           this.emit('output', { type: 'assistant', content: event.message });
           break;
         case 'user':
           this.emit('output', { type: 'user', content: event.message });
           break;
         case 'tool_use':
+          this.detectPlanMode(event);
           this.emit('output', { type: 'tool_use', content: event });
           break;
         case 'tool_result':
@@ -110,6 +114,81 @@ export class ClaudeSession extends EventEmitter {
       // Texto plano, emitir como tal
       this.emit('output', { type: 'text', content: line });
     }
+  }
+
+  private detectPlanMode(event: any): void {
+    // Detectar cuando se entra o sale del plan mode
+    if (event.tool_use?.name === 'EnterPlanMode') {
+      this.isInPlanMode = true;
+      this.currentPlanContent = '';
+      this.status = 'planning' as any;
+      this.emit('status', this.status);
+    } else if (event.tool_use?.name === 'ExitPlanMode') {
+      this.isInPlanMode = false;
+      if (this.currentPlanContent.trim()) {
+        this.emit('plan', {
+          content: this.currentPlanContent,
+          status: 'pending',
+        });
+      }
+      this.currentPlanContent = '';
+      this.status = 'running';
+      this.emit('status', this.status);
+    }
+  }
+
+  private detectPlanContent(message: any): void {
+    // Extraer contenido de texto del mensaje
+    const textContent = this.extractTextContent(message);
+
+    if (!textContent) return;
+
+    // Si estamos en plan mode, acumular el contenido
+    if (this.isInPlanMode) {
+      this.currentPlanContent += textContent + '\n';
+    }
+
+    // También detectar planes por patrones de texto (para casos sin EnterPlanMode)
+    if (this.isPlanLikeContent(textContent)) {
+      // Si parece un plan pero no estamos en plan mode, crear uno
+      if (!this.isInPlanMode) {
+        this.emit('plan', {
+          content: textContent,
+          status: 'pending',
+        });
+      }
+    }
+  }
+
+  private extractTextContent(message: any): string {
+    if (typeof message === 'string') {
+      return message;
+    }
+
+    if (message?.content) {
+      if (Array.isArray(message.content)) {
+        return message.content
+          .filter((item: any) => item.type === 'text')
+          .map((item: any) => item.text)
+          .join('\n');
+      } else if (typeof message.content === 'string') {
+        return message.content;
+      }
+    }
+
+    return '';
+  }
+
+  private isPlanLikeContent(text: string): boolean {
+    // Detectar si el texto parece un plan basado en patrones
+    const planPatterns = [
+      /^##?\s+(Plan|Implementation Plan|Approach|Strategy)/im,
+      /^##?\s+Steps?:/im,
+      /^##?\s+Phase\s+\d+/im,
+      /^-\s+\[\s*[x ]\s*\]/im, // Checkboxes
+    ];
+
+    return planPatterns.some(pattern => pattern.test(text));
   }
 
   async sendMessage(message: string): Promise<void> {
