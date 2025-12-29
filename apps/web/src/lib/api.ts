@@ -151,6 +151,68 @@ export class ApiClient {
     });
   }
 
+  // Logs
+  async getSessionLogs(
+    sessionId: string,
+    params?: {
+      level?: string;
+      source?: string;
+      search?: string;
+      limit?: number;
+      offset?: number;
+    }
+  ) {
+    const query = new URLSearchParams();
+    if (params?.level) query.set('level', params.level);
+    if (params?.source) query.set('source', params.source);
+    if (params?.search) query.set('search', params.search);
+    if (params?.limit) query.set('limit', params.limit.toString());
+    if (params?.offset) query.set('offset', params.offset.toString());
+
+    return this.request(`/api/sessions/${sessionId}/logs?${query}`);
+  }
+
+  async getSessionStats(sessionId: string) {
+    return this.request(`/api/sessions/${sessionId}/stats`);
+  }
+
+  // Permissions
+  async getSessionPermissions(sessionId: string) {
+    return this.request(`/api/sessions/${sessionId}/permissions`);
+  }
+
+  async updatePermission(sessionId: string, toolName: string, data: any) {
+    return this.request(`/api/sessions/${sessionId}/permissions/${toolName}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async bulkUpdatePermissions(sessionId: string, permissions: any[]) {
+    return this.request(`/api/sessions/${sessionId}/permissions/bulk`, {
+      method: 'POST',
+      body: JSON.stringify({ permissions }),
+    });
+  }
+
+  async resetPermissionUsage(sessionId: string) {
+    return this.request(`/api/sessions/${sessionId}/permissions/reset`, {
+      method: 'POST',
+    });
+  }
+
+  // Export/Import
+  async exportSession(sessionId: string) {
+    return this.request(`/api/sessions/${sessionId}/export`);
+  }
+
+  async importSession(data: any, newProjectId?: string) {
+    return this.request('/api/sessions/import', {
+      method: 'POST',
+      body: JSON.stringify({ data, newProjectId }),
+    });
+  }
+
   // System
   async getSystemStats() {
     return this.request('/api/system/stats');

@@ -6,6 +6,9 @@ import projectsRoutes from './routes/projects';
 import sessionsRoutes from './routes/sessions';
 import systemRoutes from './routes/system';
 import plansRoutes from './routes/plans';
+import logsRoutes from './routes/logs';
+import permissionsRoutes from './routes/permissions';
+import exportRoutes from './routes/export';
 import { handleWebSocket, handleWebSocketClose } from './ws/handler';
 
 const app = new Hono();
@@ -34,6 +37,9 @@ app.route('/api/projects', projectsRoutes);
 app.route('/api/sessions', sessionsRoutes);
 app.route('/api/plans', plansRoutes);
 app.route('/api/system', systemRoutes);
+app.route('/api', logsRoutes);
+app.route('/api', permissionsRoutes);
+app.route('/api', exportRoutes);
 
 const PORT = process.env.PORT || 3001;
 

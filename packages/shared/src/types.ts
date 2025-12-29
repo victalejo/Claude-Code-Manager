@@ -8,6 +8,8 @@ export type PlanStatus = 'pending' | 'approved' | 'rejected' | 'executed';
 export type TaskStatus = 'queued' | 'running' | 'completed' | 'failed';
 export type MessageType = 'user' | 'assistant' | 'tool_use' | 'tool_result' | 'system';
 export type OutputType = 'text' | 'tool_use' | 'tool_result' | 'thinking';
+export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
+export type LogSource = 'stdout' | 'stderr' | 'system' | 'tool';
 
 // ============================================================================
 // Modelos de Base de Datos
@@ -65,6 +67,41 @@ export interface Task {
   priority: number;
   status: TaskStatus;
   createdAt: Date;
+}
+
+export interface SessionLog {
+  id: number;
+  sessionId: string;
+  level: LogLevel;
+  source: LogSource;
+  message: string;
+  metadata?: Record<string, any>;
+  createdAt: Date;
+}
+
+export interface SessionStats {
+  id: number;
+  sessionId: string;
+  totalTokens: number;
+  totalCostUsd: number;
+  totalMessages: number;
+  totalToolCalls: number;
+  totalErrors: number;
+  startTime?: Date;
+  endTime?: Date;
+  updatedAt: Date;
+}
+
+export interface Permission {
+  id: number;
+  sessionId: string;
+  toolName: string;
+  allowed: boolean;
+  requiresApproval: boolean;
+  maxUsage?: number;
+  usageCount: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // ============================================================================
@@ -139,6 +176,34 @@ export interface SessionInfoResponse extends Session {
   project?: Project;
   messageCount?: number;
   lastMessage?: Message;
+}
+
+export interface SessionLogsResponse {
+  logs: SessionLog[];
+  total: number;
+  hasMore: boolean;
+}
+
+export interface SessionStatsResponse extends SessionStats {
+  session?: Session;
+}
+
+export interface PermissionListResponse {
+  permissions: Permission[];
+  total: number;
+}
+
+export interface ExportSessionResponse {
+  sessionId: string;
+  data: {
+    session: Session;
+    messages: Message[];
+    plans: Plan[];
+    logs: SessionLog[];
+    stats: SessionStats;
+    permissions: Permission[];
+  };
+  exportedAt: Date;
 }
 
 // ============================================================================

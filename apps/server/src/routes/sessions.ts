@@ -4,6 +4,8 @@ import { sessions, projects, messages } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { sessionManager } from '../services/session-manager';
+import { PermissionService } from '../services/permission-service';
+import { LoggerService } from '../services/logger-service';
 import type {
   CreateSessionDto,
   UpdateSessionDto,
@@ -52,6 +54,21 @@ app.post('/:projectId/sessions', async (c) => {
   };
 
   await db.insert(sessions).values(newSession);
+
+  // Initialize permissions for the session
+  await PermissionService.initializePermissions(
+    sessionId,
+    body.permissionMode || 'plan'
+  );
+
+  // Log session creation
+  await LoggerService.log(
+    sessionId,
+    'info',
+    'system',
+    `Session created for project ${project.name}`,
+    { projectId, permissionMode: body.permissionMode || 'plan' }
+  );
 
   // Crear sesión en el SessionManager
   sessionManager.create({
