@@ -1,0 +1,23 @@
+{
+  "name": "@claude-manager/server",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "build": "bun build src/index.ts --outdir dist --target bun",
+    "start": "bun run dist/index.js",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@claude-manager/shared": "workspace:*",
+    "hono": "^3.12.8",
+    "drizzle-orm": "^0.29.3",
+    "better-sqlite3": "^9.2.2"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.0.0",
+    "@types/better-sqlite3": "^7.6.8",
+    "typescript": "^5.3.3",
+    "drizzle-kit": "^0.20.9"
+  }
+}
