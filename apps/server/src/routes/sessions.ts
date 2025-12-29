@@ -26,6 +26,19 @@ app.post('/:projectId/sessions', async (c) => {
     }, 404);
   }
 
+  // Verificar límite de sesiones concurrentes
+  const MAX_CONCURRENT_SESSIONS = parseInt(
+    process.env.MAX_CONCURRENT_SESSIONS || '10'
+  );
+
+  const stats = sessionManager.getStats();
+  if (stats.total >= MAX_CONCURRENT_SESSIONS) {
+    return c.json({
+      success: false,
+      error: `Maximum concurrent sessions limit reached (${MAX_CONCURRENT_SESSIONS})`,
+    }, 400);
+  }
+
   const sessionId = randomUUID();
 
   const newSession = {

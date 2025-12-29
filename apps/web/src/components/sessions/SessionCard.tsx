@@ -8,6 +8,8 @@ import { PlanActions } from './PlanActions';
 import { X, Send, Square } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
+import { useWebSocket } from '@/hooks/useWebSocket';
+import { useSessionStore } from '@/stores/sessionStore';
 import type { Session, Plan } from '@claude-manager/shared';
 
 interface SessionCardProps {
@@ -22,6 +24,41 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const terminalRef = useRef<HTMLDivElement>(null);
+
+  const updateSession = useSessionStore((state) => state.updateSession);
+  const addMessage = useSessionStore((state) => state.addMessage);
+  const addPlan = useSessionStore((state) => state.addPlan);
+
+  // WebSocket connection
+  const { isConnected, error, sendMessage, interrupt } = useWebSocket({
+    sessionId: session.id,
+    onMessage: (data) => {
+      // Add message to local state and store
+      const newMessage = {
+        type: 'assistant',
+        content: data.content || data.line || JSON.stringify(data),
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, newMessage]);
+      addMessage(session.id, newMessage);
+    },
+    onStatusChange: (status) => {
+      // Update session status in store
+      updateSession(session.id, { status });
+    },
+    onPlan: (planData) => {
+      // Add plan to local state and store
+      const newPlan: Plan = {
+        id: planData.planId || Date.now(),
+        sessionId: session.id,
+        content: planData.content,
+        status: 'pending',
+        createdAt: new Date(),
+      };
+      setPlans((prev) => [...prev, newPlan]);
+      addPlan(session.id, newPlan);
+    },
+  });
 
   useEffect(() => {
     // Auto-scroll to bottom
@@ -49,18 +86,23 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
   const handleSend = () => {
     if (!input.trim()) return;
 
-    // TODO: Send via WebSocket
-    setMessages((prev) => [
-      ...prev,
-      { type: 'user', content: input, timestamp: new Date() },
-    ]);
+    // Add user message to UI immediately
+    const userMessage = {
+      type: 'user',
+      content: input,
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, userMessage]);
+    addMessage(session.id, userMessage);
 
+    // Send via WebSocket
+    sendMessage(input);
     setInput('');
   };
 
   const handleInterrupt = () => {
-    // TODO: Send interrupt via WebSocket
-    console.log('Interrupt session', session.id);
+    // Send interrupt via WebSocket
+    interrupt();
   };
 
   const handleApprovePlan = async (plan: Plan) => {
@@ -140,6 +182,19 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* WebSocket Connection Status */}
+          <div
+            className={cn(
+              'h-2 w-2 rounded-full',
+              isConnected ? 'bg-green-500' : 'bg-red-500'
+            )}
+            title={isConnected ? 'WebSocket Connected' : 'WebSocket Disconnected'}
+          />
+          {error && (
+            <span className="text-xs text-destructive" title={error.message}>
+              Connection Error
+            </span>
+          )}
           <button
             onClick={handleInterrupt}
             className="rounded-md p-1.5 hover:bg-accent"
@@ -147,13 +202,15 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
           >
             <Square className="h-4 w-4" />
           </button>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1.5 hover:bg-accent"
-            title="Cerrar"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="rounded-md p-1.5 hover:bg-accent"
+              title="Cerrar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
