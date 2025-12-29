@@ -61,6 +61,22 @@ export class ApiClient {
     return this.request(`/api/projects/${id}/sessions`);
   }
 
+  async pullProject(id: string) {
+    return this.request(`/api/projects/${id}/pull`, {
+      method: 'POST',
+    });
+  }
+
+  async getProjectGitStatus(id: string) {
+    return this.request(`/api/projects/${id}/git-status`);
+  }
+
+  async refreshProject(id: string) {
+    return this.request(`/api/projects/${id}/refresh`, {
+      method: 'POST',
+    });
+  }
+
   // Sessions
   async createSession(projectId: string, data: any) {
     return this.request(`/api/sessions/${projectId}/sessions`, {
