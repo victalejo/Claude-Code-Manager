@@ -16,7 +16,7 @@ export function Header() {
     const fetchStats = async () => {
       try {
         const response = await api.getSystemStats();
-        if (response.success) {
+        if (response.success && response.data) {
           setStats(response.data);
         }
       } catch (error) {
