@@ -1,5 +1,19 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
+interface ApiResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+interface SystemStats {
+  cpu: number;
+  memory: number;
+  activeSessions: number;
+  totalSessions: number;
+  uptime: number;
+}
+
 export class ApiClient {
   private baseUrl: string;
 
@@ -214,12 +228,12 @@ export class ApiClient {
   }
 
   // System
-  async getSystemStats() {
-    return this.request('/api/system/stats');
+  async getSystemStats(): Promise<ApiResponse<SystemStats>> {
+    return this.request<ApiResponse<SystemStats>>('/api/system/stats');
   }
 
-  async getHealth() {
-    return this.request('/api/system/health');
+  async getHealth(): Promise<ApiResponse<{ status: string }>> {
+    return this.request<ApiResponse<{ status: string }>>('/api/system/health');
   }
 }
 
