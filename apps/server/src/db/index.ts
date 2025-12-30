@@ -1,5 +1,5 @@
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/bun-sqlite';
+import { Database } from 'bun:sqlite';
 import * as schema from './schema';
 
 const DATABASE_URL = process.env.DATABASE_URL || './data/claude-manager.db';
@@ -10,7 +10,7 @@ import { dirname } from 'path';
 mkdirSync(dirname(DATABASE_URL), { recursive: true });
 
 const sqlite = new Database(DATABASE_URL);
-sqlite.pragma('journal_mode = WAL');
+sqlite.exec('PRAGMA journal_mode = WAL');
 
 export const db = drizzle(sqlite, { schema });
 

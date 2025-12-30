@@ -11,12 +11,10 @@
   "dependencies": {
     "@claude-manager/shared": "workspace:*",
     "hono": "^3.12.8",
-    "drizzle-orm": "^0.29.3",
-    "better-sqlite3": "^9.2.2"
+    "drizzle-orm": "^0.29.3"
   },
   "devDependencies": {
     "@types/bun": "^1.0.0",
-    "@types/better-sqlite3": "^7.6.8",
     "typescript": "^5.3.3",
     "drizzle-kit": "^0.20.9"
   }
