@@ -1,77 +1,19 @@
+import type {
+  Project,
+  Session,
+  Plan,
+  Permission,
+  SessionLog,
+  SessionStats,
+  SystemStatsResponse,
+} from '@claude-manager/shared';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 interface ApiResponse<T = any> {
   success: boolean;
   data: T;
   error?: string;
-}
-
-interface SystemStats {
-  cpu: number;
-  memory: number;
-  activeSessions: number;
-  totalSessions: number;
-  uptime: number;
-}
-
-interface Project {
-  id: string;
-  name: string;
-  path: string;
-  gitUrl?: string;
-  description?: string;
-  claudeMd?: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-interface Session {
-  id: string;
-  projectId: string;
-  name?: string;
-  status: string;
-  permissionMode: string;
-  createdAt: Date;
-}
-
-interface Plan {
-  id: number;
-  sessionId: string;
-  content: string;
-  status: string;
-  createdAt: Date;
-}
-
-interface Permission {
-  id: number;
-  sessionId: string;
-  toolName: string;
-  allowed: boolean;
-  requiresApproval: boolean;
-  maxUsage?: number;
-  usageCount: number;
-}
-
-interface SessionLog {
-  id: number;
-  sessionId: string;
-  level: string;
-  source: string;
-  message: string;
-  metadata?: any;
-  createdAt: Date;
-}
-
-interface SessionStats {
-  id: number;
-  sessionId: string;
-  totalTokens: number;
-  totalCostUsd: number;
-  totalMessages: number;
-  totalToolCalls: number;
-  totalErrors: number;
-  startTime?: Date;
-  endTime?: Date;
 }
 
 export class ApiClient {
@@ -288,8 +230,8 @@ export class ApiClient {
   }
 
   // System
-  async getSystemStats(): Promise<ApiResponse<SystemStats>> {
-    return this.request<ApiResponse<SystemStats>>('/api/system/stats');
+  async getSystemStats(): Promise<ApiResponse<SystemStatsResponse>> {
+    return this.request<ApiResponse<SystemStatsResponse>>('/api/system/stats');
   }
 
   async getHealth(): Promise<ApiResponse<{ status: string }>> {
