@@ -10,13 +10,18 @@ import {
   ChevronDown,
   ChevronRight,
   GitPullRequest,
-  Settings,
   Trash2,
   RefreshCw,
+  LogOut,
+  User,
 } from 'lucide-react';
 import type { Project, Session } from '@claude-manager/shared';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'next/navigation';
 
 export function Sidebar() {
+  const { user, logout } = useAuth();
+  const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
   const [expandedProjects, setExpandedProjects] = useState<Set<string>>(
     new Set()
@@ -26,6 +31,11 @@ export function Sidebar() {
   >({});
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
+
+  const handleLogout = async () => {
+    await logout();
+    router.push('/login');
+  };
 
   useEffect(() => {
     fetchProjects();
@@ -77,7 +87,7 @@ export function Sidebar() {
       fetchProjects();
     } catch (error) {
       console.error('Error pulling project:', error);
-      alert('Failed to pull latest changes');
+      alert('Error al actualizar cambios');
     }
   };
 
@@ -91,7 +101,7 @@ export function Sidebar() {
   };
 
   const handleDeleteProject = async (projectId: string, projectName: string) => {
-    if (!confirm(`Are you sure you want to delete project "${projectName}"?`)) {
+    if (!confirm(`¿Estás seguro de eliminar el proyecto "${projectName}"?`)) {
       return;
     }
 
@@ -100,12 +110,12 @@ export function Sidebar() {
       fetchProjects();
     } catch (error) {
       console.error('Error deleting project:', error);
-      alert('Failed to delete project');
+      alert('Error al eliminar proyecto');
     }
   };
 
   const handleNewSession = async (projectId: string) => {
-    const name = prompt('Session name (optional):');
+    const name = prompt('Nombre de sesión (opcional):');
 
     try {
       await api.createSession(projectId, {
@@ -123,7 +133,7 @@ export function Sidebar() {
       }
     } catch (error) {
       console.error('Error creating session:', error);
-      alert('Failed to create session');
+      alert('Error al crear sesión');
     }
   };
 
@@ -135,29 +145,30 @@ export function Sidebar() {
         onSuccess={fetchProjects}
       />
 
-      <aside className="w-80 border-r border-border bg-muted/30 p-4">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Projects</h2>
-          <button
-            onClick={() => setShowNewProjectModal(true)}
-            className="rounded-md p-2 hover:bg-accent"
-            title="New project"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-        </div>
+      <aside className="w-80 border-r border-border bg-muted/30 flex flex-col h-full">
+        <div className="p-4 flex-1 overflow-auto">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Proyectos</h2>
+            <button
+              onClick={() => setShowNewProjectModal(true)}
+              className="rounded-md p-2 hover:bg-accent"
+              title="Nuevo proyecto"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
 
         <div className="space-y-2">
           {projects.length === 0 ? (
             <div className="text-center">
               <p className="mb-2 text-sm text-muted-foreground">
-                No projects yet
+                Sin proyectos
               </p>
               <button
                 onClick={() => setShowNewProjectModal(true)}
                 className="text-sm text-primary hover:underline"
               >
-                Create your first project
+                Crea tu primer proyecto
               </button>
             </div>
           ) : (
@@ -201,7 +212,7 @@ export function Sidebar() {
                           <button
                             onClick={() => handlePullProject(project.id)}
                             className="rounded-md p-1.5 hover:bg-accent"
-                            title="Pull latest changes"
+                            title="Actualizar cambios"
                           >
                             <GitPullRequest className="h-3.5 w-3.5" />
                           </button>
@@ -209,14 +220,14 @@ export function Sidebar() {
                         <button
                           onClick={() => handleRefreshProject(project.id)}
                           className="rounded-md p-1.5 hover:bg-accent"
-                          title="Refresh project"
+                          title="Refrescar proyecto"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => handleNewSession(project.id)}
                           className="rounded-md p-1.5 hover:bg-accent"
-                          title="New session"
+                          title="Nueva sesión"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -224,7 +235,7 @@ export function Sidebar() {
                         <button
                           onClick={() => handleDeleteProject(project.id, project.name)}
                           className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"
-                          title="Delete project"
+                          title="Eliminar proyecto"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -234,7 +245,7 @@ export function Sidebar() {
                       <div className="p-2">
                         {sessions.length === 0 ? (
                           <p className="px-2 py-1 text-sm text-muted-foreground">
-                            No sessions yet
+                            Sin sesiones
                           </p>
                         ) : (
                           <div className="space-y-1">
@@ -268,6 +279,28 @@ export function Sidebar() {
             })
           )}
         </div>
+        </div>
+
+        {/* User Section */}
+        {user && (
+          <div className="border-t border-border p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center">
+                  <User className="h-4 w-4" />
+                </div>
+                <span className="text-sm font-medium">{user.username}</span>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="rounded-md p-2 hover:bg-accent text-muted-foreground hover:text-foreground"
+                title="Cerrar sesión"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </aside>
     </>
   );

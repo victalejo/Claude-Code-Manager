@@ -11,6 +11,8 @@ services:
       - PORT=3001
       - DATABASE_URL=/data/claude-manager.db
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - NODE_ENV=production
       - MAX_CONCURRENT_SESSIONS=${MAX_CONCURRENT_SESSIONS:-10}
       - MAX_COST_PER_DAY_USD=${MAX_COST_PER_DAY_USD:-50}
     volumes:

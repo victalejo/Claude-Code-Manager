@@ -9,6 +9,9 @@ import plansRoutes from './routes/plans';
 import logsRoutes from './routes/logs';
 import permissionsRoutes from './routes/permissions';
 import exportRoutes from './routes/export';
+import authRoutes from './routes/auth';
+import setupRoutes from './routes/setup';
+import { authMiddleware } from './middleware/auth';
 import { handleWebSocket, handleWebSocketClose } from './ws/handler';
 
 const app = new Hono();
@@ -36,7 +39,20 @@ app.get('/', (c) => {
   });
 });
 
-// API Routes
+// Rutas públicas (sin autenticación)
+app.route('/api/setup', setupRoutes);
+app.route('/api/auth', authRoutes);
+
+// Middleware de autenticación para rutas protegidas
+app.use('/api/projects/*', authMiddleware);
+app.use('/api/sessions/*', authMiddleware);
+app.use('/api/plans/*', authMiddleware);
+app.use('/api/system/*', authMiddleware);
+app.use('/api/logs/*', authMiddleware);
+app.use('/api/permissions/*', authMiddleware);
+app.use('/api/export/*', authMiddleware);
+
+// Rutas protegidas
 app.route('/api/projects', projectsRoutes);
 app.route('/api/sessions', sessionsRoutes);
 app.route('/api/plans', plansRoutes);

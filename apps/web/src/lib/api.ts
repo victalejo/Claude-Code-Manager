@@ -31,17 +31,92 @@ export class ApiClient {
 
     const response = await fetch(url, {
       ...options,
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         ...options?.headers,
       },
     });
 
+    // Si es 401, redirigir a login (excepto en rutas de auth)
+    if (response.status === 401 && !endpoint.startsWith('/api/auth') && !endpoint.startsWith('/api/setup')) {
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login';
+      }
+      throw new Error('No autorizado');
+    }
+
     if (!response.ok) {
-      throw new Error(`API Error: ${response.statusText}`);
+      const error = await response.json().catch(() => ({ error: response.statusText }));
+      throw new Error(error.error || `API Error: ${response.statusText}`);
     }
 
     return response.json();
+  }
+
+  // Auth
+  async getSetupStatus(): Promise<{ needsSetup: boolean }> {
+    return this.request('/api/setup/status');
+  }
+
+  async createUser(username: string, password: string): Promise<{
+    success: boolean;
+    userId?: string;
+    qrCode?: string;
+    totpSecret?: string;
+    error?: string;
+  }> {
+    return this.request('/api/setup/create-user', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  }
+
+  async verifySetupTotp(userId: string, token: string): Promise<{ success: boolean; error?: string }> {
+    return this.request('/api/setup/verify-totp', {
+      method: 'POST',
+      body: JSON.stringify({ userId, token }),
+    });
+  }
+
+  async login(username: string, password: string): Promise<{
+    success: boolean;
+    requiresTotp?: boolean;
+    userId?: string;
+    error?: string;
+    needsSetup?: boolean;
+  }> {
+    return this.request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  }
+
+  async verify2fa(userId: string, token: string): Promise<{ success: boolean; error?: string }> {
+    return this.request('/api/auth/verify-2fa', {
+      method: 'POST',
+      body: JSON.stringify({ userId, token }),
+    });
+  }
+
+  async refreshAuth(): Promise<{ success: boolean; error?: string }> {
+    return this.request('/api/auth/refresh', {
+      method: 'POST',
+    });
+  }
+
+  async logout(): Promise<{ success: boolean }> {
+    return this.request('/api/auth/logout', {
+      method: 'POST',
+    });
+  }
+
+  async getMe(): Promise<{ id: string; username: string } | null> {
+    try {
+      return await this.request('/api/auth/me');
+    } catch {
+      return null;
+    }
   }
 
   // Projects

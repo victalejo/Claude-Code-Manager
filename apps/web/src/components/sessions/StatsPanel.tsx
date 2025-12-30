@@ -72,7 +72,7 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
   if (!stats) {
     return (
       <div className="rounded-md border border-border p-8 text-center text-muted-foreground">
-        No stats available for this session
+        Sin estadísticas para esta sesión
       </div>
     );
   }
@@ -80,42 +80,42 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
   const statCards = [
     {
       icon: DollarSign,
-      label: 'Total Cost',
+      label: 'Costo Total',
       value: formatCost(stats.totalCostUsd),
       color: 'text-green-500',
       bgColor: 'bg-green-500/10',
     },
     {
       icon: Zap,
-      label: 'Total Tokens',
+      label: 'Tokens Totales',
       value: stats.totalTokens.toLocaleString(),
       color: 'text-blue-500',
       bgColor: 'bg-blue-500/10',
     },
     {
       icon: MessageSquare,
-      label: 'Messages',
+      label: 'Mensajes',
       value: stats.totalMessages,
       color: 'text-purple-500',
       bgColor: 'bg-purple-500/10',
     },
     {
       icon: Zap,
-      label: 'Tool Calls',
+      label: 'Llamadas',
       value: stats.totalToolCalls,
       color: 'text-yellow-500',
       bgColor: 'bg-yellow-500/10',
     },
     {
       icon: AlertTriangle,
-      label: 'Errors',
+      label: 'Errores',
       value: stats.totalErrors,
       color: 'text-red-500',
       bgColor: 'bg-red-500/10',
     },
     {
       icon: Clock,
-      label: 'Duration',
+      label: 'Duración',
       value: formatDuration(stats.startTime, stats.endTime),
       color: 'text-indigo-500',
       bgColor: 'bg-indigo-500/10',
@@ -127,9 +127,9 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold">Session Statistics</h3>
+          <h3 className="text-lg font-semibold">Estadísticas de Sesión</h3>
           <p className="text-sm text-muted-foreground">
-            Track costs, usage, and performance metrics
+            Monitorea costos, uso y métricas de rendimiento
           </p>
         </div>
         <button
@@ -137,7 +137,7 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
           className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
         >
           <RefreshCw className="h-4 w-4" />
-          Refresh
+          Refrescar
         </button>
       </div>
 
@@ -164,10 +164,10 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
 
       {/* Cost Breakdown */}
       <div className="rounded-lg border border-border bg-card p-4">
-        <h4 className="mb-3 text-sm font-semibold">Cost Breakdown</h4>
+        <h4 className="mb-3 text-sm font-semibold">Desglose de Costos</h4>
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Average cost per message:</span>
+            <span className="text-muted-foreground">Costo promedio por mensaje:</span>
             <span className="font-medium">
               {stats.totalMessages > 0
                 ? formatCost(stats.totalCostUsd / stats.totalMessages)
@@ -175,7 +175,7 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
             </span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Average cost per token:</span>
+            <span className="text-muted-foreground">Costo promedio por token:</span>
             <span className="font-medium">
               {stats.totalTokens > 0
                 ? formatCost(stats.totalCostUsd / stats.totalTokens)
@@ -183,7 +183,7 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
             </span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Average tokens per message:</span>
+            <span className="text-muted-foreground">Tokens promedio por mensaje:</span>
             <span className="font-medium">
               {stats.totalMessages > 0
                 ? Math.round(stats.totalTokens / stats.totalMessages)
@@ -195,11 +195,11 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
 
       {/* Session Timeline */}
       <div className="rounded-lg border border-border bg-card p-4">
-        <h4 className="mb-3 text-sm font-semibold">Session Timeline</h4>
+        <h4 className="mb-3 text-sm font-semibold">Línea de Tiempo</h4>
         <div className="space-y-2 text-sm">
           {stats.startTime && (
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Started:</span>
+              <span className="text-muted-foreground">Iniciado:</span>
               <span className="font-medium">
                 {new Date(stats.startTime).toLocaleString()}
               </span>
@@ -207,7 +207,7 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
           )}
           {stats.endTime && (
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Ended:</span>
+              <span className="text-muted-foreground">Finalizado:</span>
               <span className="font-medium">
                 {new Date(stats.endTime).toLocaleString()}
               </span>
@@ -215,8 +215,8 @@ export function StatsPanel({ sessionId }: StatsPanelProps) {
           )}
           {!stats.endTime && stats.startTime && (
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Status:</span>
-              <span className="font-medium text-green-500">Active</span>
+              <span className="text-muted-foreground">Estado:</span>
+              <span className="font-medium text-green-500">Activo</span>
             </div>
           )}
         </div>

@@ -30,12 +30,12 @@ export function NewProjectModal({
     setError('');
 
     if (!name.trim()) {
-      setError('Project name is required');
+      setError('El nombre del proyecto es requerido');
       return;
     }
 
     if (mode === 'git' && !gitUrl.trim()) {
-      setError('Git URL is required');
+      setError('La URL de Git es requerida');
       return;
     }
 
@@ -59,7 +59,7 @@ export function NewProjectModal({
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to create project');
+      setError(err.message || 'Error al crear proyecto');
     } finally {
       setIsCreating(false);
     }
@@ -77,7 +77,7 @@ export function NewProjectModal({
       <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-lg">
         {/* Header */}
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold">New Project</h2>
+          <h2 className="text-xl font-bold">Nuevo Proyecto</h2>
           <button
             onClick={handleClose}
             disabled={isCreating}
@@ -99,7 +99,7 @@ export function NewProjectModal({
             }`}
           >
             <FolderPlus className="h-5 w-5" />
-            <span className="font-medium">Local Project</span>
+            <span className="font-medium">Proyecto Local</span>
           </button>
           <button
             onClick={() => setMode('git')}
@@ -111,7 +111,7 @@ export function NewProjectModal({
             }`}
           >
             <GitBranch className="h-5 w-5" />
-            <span className="font-medium">Clone Repo</span>
+            <span className="font-medium">Clonar Repositorio</span>
           </button>
         </div>
 
@@ -122,7 +122,7 @@ export function NewProjectModal({
               htmlFor="name"
               className="mb-1 block text-sm font-medium"
             >
-              Project Name *
+              Nombre del Proyecto *
             </label>
             <input
               id="name"
@@ -131,7 +131,7 @@ export function NewProjectModal({
               onChange={(e) => setName(e.target.value)}
               disabled={isCreating}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-              placeholder="my-awesome-project"
+              placeholder="mi-proyecto"
               required
             />
           </div>
@@ -142,7 +142,7 @@ export function NewProjectModal({
                 htmlFor="gitUrl"
                 className="mb-1 block text-sm font-medium"
               >
-                Git Repository URL *
+                URL del Repositorio Git *
               </label>
               <input
                 id="gitUrl"
@@ -163,7 +163,7 @@ export function NewProjectModal({
                 htmlFor="path"
                 className="mb-1 block text-sm font-medium"
               >
-                Custom Path (optional)
+                Ruta Personalizada (opcional)
               </label>
               <input
                 id="path"
@@ -175,7 +175,7 @@ export function NewProjectModal({
                 placeholder="/home/projects/my-project"
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                Leave empty to use default: /home/projects/{name}
+                Dejar vacío para usar por defecto: /home/projects/{name}
               </p>
             </div>
           )}
@@ -185,7 +185,7 @@ export function NewProjectModal({
               htmlFor="description"
               className="mb-1 block text-sm font-medium"
             >
-              Description (optional)
+              Descripción (opcional)
             </label>
             <textarea
               id="description"
@@ -193,7 +193,7 @@ export function NewProjectModal({
               onChange={(e) => setDescription(e.target.value)}
               disabled={isCreating}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-              placeholder="A brief description of your project"
+              placeholder="Una breve descripción de tu proyecto"
               rows={3}
             />
           </div>
@@ -211,14 +211,14 @@ export function NewProjectModal({
               disabled={isCreating}
               className="flex-1 rounded-md border border-border px-4 py-2 hover:bg-accent disabled:opacity-50"
             >
-              Cancel
+              Cancelar
             </button>
             <button
               type="submit"
               disabled={isCreating}
               className="flex-1 rounded-md bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
-              {isCreating ? 'Creating...' : mode === 'git' ? 'Clone' : 'Create'}
+              {isCreating ? 'Creando...' : mode === 'git' ? 'Clonar' : 'Crear'}
             </button>
           </div>
         </form>

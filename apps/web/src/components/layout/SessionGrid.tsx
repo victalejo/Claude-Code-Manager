@@ -62,7 +62,7 @@ export function SessionGrid() {
                     className={`rounded-sm p-0.5 hover:bg-destructive/10 hover:text-destructive ${
                       isSelected ? 'opacity-70' : 'opacity-0 group-hover:opacity-70'
                     }`}
-                    title="Close session"
+                    title="Cerrar sesión"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -79,7 +79,7 @@ export function SessionGrid() {
           <SessionCard session={selectedSession} />
         ) : (
           <div className="flex h-full items-center justify-center text-muted-foreground">
-            Select a session to view
+            Selecciona una sesión para ver
           </div>
         )}
       </div>

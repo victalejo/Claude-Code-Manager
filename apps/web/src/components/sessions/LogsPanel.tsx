@@ -106,9 +106,9 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-semibold">Session Logs</h3>
+            <h3 className="text-lg font-semibold">Registros de Sesión</h3>
             <p className="text-sm text-muted-foreground">
-              View and search through session execution logs
+              Ver y buscar en los registros de ejecución
             </p>
           </div>
           <div className="flex gap-2">
@@ -117,7 +117,7 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
               className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
             >
               <RefreshCw className="h-4 w-4" />
-              Refresh
+              Refrescar
             </button>
             <button
               onClick={handleExport}
@@ -125,7 +125,7 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
               className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
-              Export
+              Exportar
             </button>
           </div>
         </div>
@@ -136,7 +136,7 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search logs..."
+              placeholder="Buscar registros..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm"
@@ -148,9 +148,9 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
             onChange={(e) => setLevelFilter(e.target.value as LogLevel | '')}
             className="rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="">All Levels</option>
+            <option value="">Todos los Niveles</option>
             <option value="info">Info</option>
-            <option value="warn">Warning</option>
+            <option value="warn">Advertencia</option>
             <option value="error">Error</option>
             <option value="debug">Debug</option>
           </select>
@@ -160,11 +160,11 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
             onChange={(e) => setSourceFilter(e.target.value as LogSource | '')}
             className="rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="">All Sources</option>
+            <option value="">Todas las Fuentes</option>
             <option value="stdout">stdout</option>
             <option value="stderr">stderr</option>
-            <option value="system">System</option>
-            <option value="tool">Tool</option>
+            <option value="system">Sistema</option>
+            <option value="tool">Herramienta</option>
           </select>
         </div>
       </div>
@@ -177,7 +177,7 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
           </div>
         ) : logs.length === 0 ? (
           <div className="flex items-center justify-center p-8 text-gray-500">
-            No logs found
+            Sin registros
           </div>
         ) : (
           <div className="space-y-1">
@@ -228,7 +228,7 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
                 {loading ? (
                   <RefreshCw className="mx-auto h-4 w-4 animate-spin" />
                 ) : (
-                  'Load More'
+                  'Cargar Más'
                 )}
               </button>
             )}
@@ -238,8 +238,8 @@ export function LogsPanel({ sessionId }: LogsPanelProps) {
 
       {/* Footer Stats */}
       <div className="flex items-center justify-between rounded-md border border-border bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
-        <span>Showing {logs.length} logs</span>
-        {hasMore && <span>More logs available</span>}
+        <span>Mostrando {logs.length} registros</span>
+        {hasMore && <span>Hay más registros disponibles</span>}
       </div>
     </div>
   );
