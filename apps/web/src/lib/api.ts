@@ -21,8 +21,8 @@ interface Project {
   gitUrl?: string;
   description?: string;
   claudeMd?: string;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 interface Session {
@@ -31,7 +31,7 @@ interface Session {
   name?: string;
   status: string;
   permissionMode: string;
-  createdAt: string;
+  createdAt: Date;
 }
 
 interface Plan {
@@ -39,7 +39,7 @@ interface Plan {
   sessionId: string;
   content: string;
   status: string;
-  createdAt: string;
+  createdAt: Date;
 }
 
 interface Permission {
@@ -59,7 +59,7 @@ interface SessionLog {
   source: string;
   message: string;
   metadata?: any;
-  createdAt: string;
+  createdAt: Date;
 }
 
 interface SessionStats {
@@ -70,8 +70,8 @@ interface SessionStats {
   totalMessages: number;
   totalToolCalls: number;
   totalErrors: number;
-  startTime?: string;
-  endTime?: string;
+  startTime?: Date;
+  endTime?: Date;
 }
 
 export class ApiClient {
