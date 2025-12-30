@@ -3,8 +3,8 @@ version: '3.8'
 services:
   server:
     build:
-      context: ./apps/server
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/server/Dockerfile
     ports:
       - '3001:3001'
     environment:
@@ -19,19 +19,27 @@ services:
       - ./data:/data
       - /home/projects:/home/projects
     restart: unless-stopped
+    networks:
+      - internal
 
   web:
     build:
-      context: ./apps/web
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://desarrollo.victalejo.dev/api}
+        - NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL:-wss://desarrollo.victalejo.dev}
     ports:
       - '3000:3000'
-    environment:
-      - NEXT_PUBLIC_API_URL=http://server:3001
-      - NEXT_PUBLIC_WS_URL=ws://server:3001
     depends_on:
       - server
     restart: unless-stopped
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
 
 volumes:
   data:
