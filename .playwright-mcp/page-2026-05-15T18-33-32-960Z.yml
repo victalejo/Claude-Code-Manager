@@ -1,0 +1,209 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]:
+          - heading "Proyectos" [level=2] [ref=e6]
+          - button "Nuevo proyecto" [ref=e7] [cursor=pointer]:
+            - img [ref=e8]
+        - generic [ref=e42]:
+          - button "prueba1 idle" [ref=e44] [cursor=pointer]:
+            - img [ref=e45]
+            - img [ref=e47]
+            - generic [ref=e49]: prueba1
+            - generic "idle" [ref=e50]
+          - generic [ref=e51]:
+            - generic [ref=e52]:
+              - button "Refrescar proyecto" [ref=e53] [cursor=pointer]:
+                - img [ref=e54]
+              - button "Nueva sesión" [ref=e59] [cursor=pointer]:
+                - img [ref=e60]
+              - button "Eliminar proyecto" [ref=e62] [cursor=pointer]:
+                - img [ref=e63]
+            - button "idle test" [active] [ref=e68] [cursor=pointer]:
+              - generic "idle" [ref=e69]
+              - generic [ref=e70]: test
+            - paragraph [ref=e72]: esto es una prueba
+      - generic [ref=e74]:
+        - generic [ref=e75]:
+          - img [ref=e77]
+          - generic [ref=e80]: victalejo
+        - button "Cerrar sesión" [ref=e81] [cursor=pointer]:
+          - img [ref=e82]
+    - generic [ref=e13]:
+      - banner [ref=e14]:
+        - generic [ref=e15]:
+          - generic [ref=e16]:
+            - heading "Claude Code Manager" [level=1] [ref=e17]
+            - paragraph [ref=e18]: Gestiona múltiples sesiones en paralelo
+          - generic [ref=e19]:
+            - generic [ref=e20]:
+              - img [ref=e21]
+              - generic [ref=e24]:
+                - generic [ref=e25]: 27%
+                - text: CPU
+            - generic [ref=e26]:
+              - img [ref=e27]
+              - generic [ref=e29]:
+                - generic [ref=e30]: 23%
+                - text: RAM
+            - generic [ref=e31]:
+              - img [ref=e32]
+              - generic [ref=e34]:
+                - generic [ref=e35]: 0/1
+                - text: Sesiones
+      - main [ref=e36]:
+        - generic [ref=e86]:
+          - generic [ref=e87]:
+            - generic [ref=e88]:
+              - generic "idle" [ref=e89]
+              - generic [ref=e90]:
+                - heading "test" [level=3] [ref=e91]
+                - paragraph [ref=e92]: plan
+            - generic [ref=e93]:
+              - generic "WebSocket Connected" [ref=e94]
+              - button "Interrumpir" [ref=e95] [cursor=pointer]:
+                - img [ref=e96]
+          - generic [ref=e98]:
+            - generic: Envía un mensaje para empezar...
+          - generic [ref=e99]:
+            - generic [ref=e100]:
+              - generic [ref=e101]:
+                - 'heading "Plan #1" [level=3] [ref=e102]'
+                - generic [ref=e103]: Pendiente
+              - generic [ref=e105]:
+                - paragraph
+                - 'heading "Plan: Script de Python \"Hola Mundo\" accesible por internet" [level=1] [ref=e106]'
+                - paragraph
+                - paragraph
+                - heading "Contexto" [level=2] [ref=e107]
+                - paragraph
+                - paragraph [ref=e108]:
+                  - text: El usuario quiere un script simple de Python que muestre "Hola mundo" y que sea accesible desde internet (no solo localmente). El directorio de trabajo
+                  - code [ref=e109]: /home/projects/prueba1
+                  - text: está vacío y no es un repositorio git, así que partimos desde cero.
+                - paragraph [ref=e110]:
+                  - text: "La forma más simple de lograr esto es: 1. Crear una pequeña app web con Flask que sirva \"Hola mundo\" en la ruta"
+                  - code [ref=e111]: /
+                  - text: . 2. Exponerla a internet usando un túnel (ngrok) o desplegarla en un servicio gratuito.
+                - paragraph
+                - heading "Enfoque recomendado" [level=2] [ref=e112]
+                - paragraph
+                - paragraph [ref=e113]:
+                  - strong [ref=e114]: Flask + ngrok
+                  - text: — es el camino más rápido para "verlo en internet" sin tener que crear cuentas en plataformas de hosting ni configurar despliegues.
+                - paragraph
+                - heading "Archivos a crear" [level=2] [ref=e115]
+                - paragraph
+                - paragraph
+                - heading "1. /home/projects/prueba1/app.py" [level=3] [ref=e116]:
+                  - text: "1."
+                  - code [ref=e117]: /home/projects/prueba1/app.py
+                - text: "Servidor web minimalista con Flask:"
+                - paragraph
+                - paragraph [ref=e118]:
+                  - code [ref=e119]
+                  - text: "`python from flask import Flask"
+                - paragraph [ref=e120]: app = Flask(__name__)
+                - paragraph [ref=e121]: "@app.route(\"/\") def hola(): return \""
+                - heading "¡Hola mundo!" [level=1] [ref=e122]
+                - paragraph [ref=e123]: Servido desde Python con Flask 🌍
+                - text: "\""
+                - paragraph
+                - paragraph [ref=e124]:
+                  - text: "if __name__ == \"__main__\": app.run(host=\"0.0.0.0\", port=5000, debug=True)"
+                  - code [ref=e125]
+                  - text: "`"
+                - paragraph
+                - listitem [ref=e126]:
+                  - text: •
+                  - code [ref=e127]: host="0.0.0.0"
+                  - text: para que acepte conexiones externas (no solo localhost).
+                - listitem [ref=e128]:
+                  - text: •
+                  - code [ref=e129]: port=5000
+                  - text: es el puerto por defecto de Flask.
+                - paragraph
+                - paragraph
+                - heading "2. /home/projects/prueba1/requirements.txt" [level=3] [ref=e130]:
+                  - text: "2."
+                  - code [ref=e131]: /home/projects/prueba1/requirements.txt
+                - code [ref=e132]
+                - text: "` flask>=3.0.0"
+                - code [ref=e133]
+                - text: "`"
+                - paragraph
+                - paragraph
+                - heading "3. /home/projects/prueba1/README.md (opcional)" [level=3] [ref=e134]:
+                  - text: "3."
+                  - code [ref=e135]: /home/projects/prueba1/README.md
+                  - text: (opcional)
+                - text: Instrucciones rápidas de uso.
+                - paragraph
+                - paragraph
+                - heading "Pasos de instalación y uso" [level=2] [ref=e136]
+                - paragraph
+                - paragraph [ref=e137]:
+                  - code [ref=e138]
+                  - text: "`bash"
+                - heading "1. Instalar dependencias" [level=1] [ref=e139]
+                - text: cd /home/projects/prueba1 pip install -r requirements.txt
+                - paragraph
+                - paragraph
+                - heading "2. Correr el servidor" [level=1] [ref=e140]
+                - text: python app.py
+                - heading "→ corre en http://localhost:5000" [level=1] [ref=e141]
+                - paragraph
+                - paragraph
+                - heading "3. Exponer a internet con ngrok (en otra terminal)" [level=1] [ref=e142]
+                - 'heading "Instalar ngrok: https://ngrok.com/download" [level=1] [ref=e143]'
+                - text: ngrok http 5000
+                - heading "→ ngrok te dará una URL pública tipo https://xxxx.ngrok-free.app" [level=1] [ref=e144]
+                - code [ref=e145]
+                - text: "`"
+                - paragraph
+                - paragraph
+                - heading "Verificación" [level=2] [ref=e146]
+                - paragraph
+                - paragraph [ref=e147]:
+                  - text: 1. Abrir
+                  - code [ref=e148]: http://localhost:5000
+                  - text: en el navegador → debería mostrar "¡Hola mundo!". 2. Abrir la URL pública de ngrok desde otro dispositivo (o compartirla) → debería mostrar lo mismo.
+                - paragraph
+                - heading "Alternativas (si no quieres usar ngrok)" [level=2] [ref=e149]
+                - paragraph
+                - paragraph
+                - listitem [ref=e150]:
+                  - text: •
+                  - strong [ref=e151]: Despliegue gratuito
+                  - text: ": Render.com o Railway.app permiten desplegar una app Flask con un"
+                  - code [ref=e152]: Procfile
+                  - text: y conectarla a un repo de GitHub. Requiere crear cuenta.
+                - listitem [ref=e153]:
+                  - text: •
+                  - strong [ref=e154]: PythonAnywhere
+                  - text: ": hosting gratis específico para Python; subes el archivo y listo."
+                - listitem [ref=e155]:
+                  - text: •
+                  - strong [ref=e156]: Sin dependencias
+                  - text: ": usar"
+                  - code [ref=e157]: http.server
+                  - text: de la librería estándar (
+                  - code [ref=e158]: python -m http.server 5000
+                  - text: ) pero solo sirve archivos estáticos, no es tan flexible.
+                - paragraph
+            - generic [ref=e159]:
+              - button "Aprobar" [ref=e160] [cursor=pointer]:
+                - img [ref=e161]
+                - text: Aprobar
+              - button "Editar" [ref=e163] [cursor=pointer]:
+                - img [ref=e164]
+                - text: Editar
+              - button "Rechazar" [ref=e167] [cursor=pointer]:
+                - img [ref=e168]
+                - text: Rechazar
+          - generic [ref=e172]:
+            - textbox "Escribe un mensaje..." [ref=e173]
+            - button [disabled] [ref=e174]:
+              - img [ref=e175]
+  - alert [ref=e41]

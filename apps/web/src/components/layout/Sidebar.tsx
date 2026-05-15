@@ -57,6 +57,27 @@ export function Sidebar() {
       const response = await api.getProjects();
       if (response.success) {
         setProjects(response.data.projects);
+
+        // Pre-load sessions for every project so the persisted activeSessions
+        // can resolve to actual Session objects in the store after reload.
+        await Promise.all(
+          response.data.projects.map(async (p) => {
+            try {
+              const sessRes = await api.getProjectSessions(p.id);
+              if (sessRes.success) {
+                setProjectSessions((prev) => ({
+                  ...prev,
+                  [p.id]: sessRes.data.sessions,
+                }));
+                for (const s of sessRes.data.sessions) {
+                  addSessionToStore(s);
+                }
+              }
+            } catch (e) {
+              console.error(`Error fetching sessions for project ${p.id}:`, e);
+            }
+          })
+        );
       }
     } catch (error) {
       console.error('Error fetching projects:', error);

@@ -1,0 +1,38 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]:
+          - heading "Proyectos" [level=2] [ref=e6]
+          - button "Nuevo proyecto" [ref=e7] [cursor=pointer]:
+            - img [ref=e8]
+        - generic [ref=e10]:
+          - paragraph [ref=e11]: Sin proyectos
+          - button "Crea tu primer proyecto" [ref=e12] [cursor=pointer]
+    - generic [ref=e13]:
+      - banner [ref=e14]:
+        - generic [ref=e15]:
+          - generic [ref=e16]:
+            - heading "Claude Code Manager" [level=1] [ref=e17]
+            - paragraph [ref=e18]: Gestiona múltiples sesiones en paralelo
+          - generic [ref=e19]:
+            - generic [ref=e20]:
+              - img [ref=e21]
+              - generic [ref=e24]:
+                - generic [ref=e25]: 35%
+                - text: CPU
+            - generic [ref=e26]:
+              - img [ref=e27]
+              - generic [ref=e29]:
+                - generic [ref=e30]: 23%
+                - text: RAM
+            - generic [ref=e31]:
+              - img [ref=e32]
+              - generic [ref=e34]:
+                - generic [ref=e35]: 0/1
+                - text: Sesiones
+      - main [ref=e36]:
+        - generic [ref=e38]:
+          - paragraph [ref=e39]: No hay sesiones activas
+          - paragraph [ref=e40]: Crea un proyecto y una sesión desde el sidebar para empezar
+  - alert [ref=e41]
