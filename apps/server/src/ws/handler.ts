@@ -42,6 +42,9 @@ export function handleWebSocket(ws: ServerWebSocket<WSData>, message: string) {
       case 'session:send':
         handleSendMessage(ws, payload.sessionId, payload.message);
         break;
+      case 'session:toolResult':
+        handleToolResult(ws, payload.sessionId, payload.toolUseId, payload.content);
+        break;
       case 'session:interrupt':
         handleInterrupt(ws, payload.sessionId);
         break;
@@ -166,6 +169,30 @@ async function handleSendMessage(
 
   try {
     await session.sendMessage(message);
+  } catch (error: any) {
+    ws.send(JSON.stringify({
+      type: 'session:error',
+      payload: { sessionId, error: error.message },
+    }));
+  }
+}
+
+async function handleToolResult(
+  ws: ServerWebSocket<WSData>,
+  sessionId: string,
+  toolUseId: string,
+  content: string,
+) {
+  const session = sessionManager.get(sessionId);
+  if (!session) {
+    ws.send(JSON.stringify({
+      type: 'session:error',
+      payload: { sessionId, error: 'Session not found' },
+    }));
+    return;
+  }
+  try {
+    await session.sendToolResult(toolUseId, content);
   } catch (error: any) {
     ws.send(JSON.stringify({
       type: 'session:error',

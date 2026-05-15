@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { PlanViewer } from './PlanViewer';
 import { PlanEditor } from './PlanEditor';
@@ -17,79 +17,137 @@ interface SessionCardProps {
   onClose?: () => void;
 }
 
-function extractDisplayText(data: any): string {
-  if (!data) return '';
-  // Plain string content (e.g. text events, tool stdout)
-  if (typeof data.content === 'string') return data.content;
+// ----- Display model -----------------------------------------------------
 
-  // Assistant messages: content can be an array of {type, text|input|...} blocks.
+type AskOption = { label: string; description?: string };
+type AskQuestion = {
+  question: string;
+  header?: string;
+  multiSelect?: boolean;
+  options: AskOption[];
+};
+
+type DisplayItem =
+  | {
+      kind: 'text';
+      role: 'user' | 'assistant';
+      text: string;
+      timestamp: Date;
+    }
+  | {
+      kind: 'ask';
+      toolUseId: string;
+      questions: AskQuestion[];
+      timestamp: Date;
+    };
+
+/**
+ * Parse a wire event from the session-manager into 0+ displayable items.
+ * Special-cases AskUserQuestion tool_use blocks so the UI can render them as
+ * interactive prompts instead of dumping the JSON as text.
+ */
+function parseWireEvent(data: any, timestamp: Date): DisplayItem[] {
+  if (!data) return [];
+
+  // Plain string content (text events emitted by tools, etc.)
+  if (typeof data.content === 'string') {
+    return [{ kind: 'text', role: 'assistant', text: data.content, timestamp }];
+  }
+
   const c = data.content;
+
+  // Assistant messages have content[] with mixed text/tool_use blocks.
   if (c && Array.isArray(c.content)) {
+    const items: DisplayItem[] = [];
+    for (const block of c.content) {
+      if (block?.type === 'text' && block.text) {
+        items.push({ kind: 'text', role: 'assistant', text: block.text, timestamp });
+      } else if (block?.type === 'tool_use') {
+        if (block.name === 'AskUserQuestion' && Array.isArray(block.input?.questions)) {
+          items.push({
+            kind: 'ask',
+            toolUseId: block.id,
+            questions: block.input.questions as AskQuestion[],
+            timestamp,
+          });
+        } else {
+          const argsPreview = block.input ? JSON.stringify(block.input).slice(0, 120) : '';
+          items.push({
+            kind: 'text',
+            role: 'assistant',
+            text: `[tool: ${block.name}${argsPreview ? ` ${argsPreview}` : ''}]`,
+            timestamp,
+          });
+        }
+      }
+    }
+    return items;
+  }
+
+  // User messages: surface tool_results so we can mark prompts as answered.
+  if (data.type === 'user' && c && Array.isArray(c.content)) {
     return c.content
-      .map((item: any) => {
-        if (item?.type === 'text') return item.text ?? '';
-        if (item?.type === 'tool_use') {
-          const argsPreview = item.input ? JSON.stringify(item.input).slice(0, 120) : '';
-          return `[tool: ${item.name}${argsPreview ? ` ${argsPreview}` : ''}]`;
-        }
-        if (item?.type === 'tool_result') {
-          const out = typeof item.content === 'string' ? item.content : JSON.stringify(item.content);
-          return out.slice(0, 500);
-        }
-        return '';
-      })
-      .filter(Boolean)
-      .join('\n');
+      .filter((b: any) => b?.type === 'tool_result')
+      .map((b: any) => ({
+        kind: 'text' as const,
+        role: 'user' as const,
+        text: typeof b.content === 'string' ? b.content : JSON.stringify(b.content),
+        timestamp,
+      }));
   }
 
-  // Tool use/result events emitted standalone.
-  if (data.type === 'tool_use' && c?.name) {
-    const argsPreview = c.input ? JSON.stringify(c.input).slice(0, 120) : '';
-    return `[tool: ${c.name}${argsPreview ? ` ${argsPreview}` : ''}]`;
-  }
-  if (data.type === 'tool_result') {
-    const out = c?.content;
-    if (typeof out === 'string') return out;
-    if (out) return JSON.stringify(out).slice(0, 500);
-  }
-
-  return '';
+  return [];
 }
+
+/** Look through messages to determine which AskUserQuestion ids already got a tool_result reply. */
+function answeredIdsFromHistory(rows: Array<{ type: string; content: any }>): Set<string> {
+  const answered = new Set<string>();
+  for (const row of rows) {
+    let content = row.content;
+    if (typeof content === 'string') {
+      try { content = JSON.parse(content); } catch { continue; }
+    }
+    // Check both shapes: nested under content.content[] (assistant) or top-level user message.
+    const blocks = Array.isArray(content?.content) ? content.content : [];
+    for (const b of blocks) {
+      if (b?.type === 'tool_result' && b.tool_use_id) {
+        answered.add(b.tool_use_id);
+      }
+    }
+  }
+  return answered;
+}
+
+// ----- Component ---------------------------------------------------------
 
 export function SessionCard({ session, onClose }: SessionCardProps) {
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<any[]>([]);
+  const [items, setItems] = useState<DisplayItem[]>([]);
+  const [answered, setAnswered] = useState<Set<string>>(new Set());
   const [plans, setPlans] = useState<Plan[]>([]);
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const terminalRef = useRef<HTMLDivElement>(null);
 
   const updateSession = useSessionStore((state) => state.updateSession);
-  const addMessage = useSessionStore((state) => state.addMessage);
   const addPlan = useSessionStore((state) => state.addPlan);
 
-  // WebSocket connection
-  const { isConnected, error, sendMessage, interrupt } = useWebSocket({
+  const { isConnected, error, sendMessage, sendToolResult, interrupt } = useWebSocket({
     sessionId: session.id,
     onMessage: (data) => {
-      // The server emits different shapes per event type (assistant message,
-      // tool_use, tool_result, plain text). Normalize to a string for display.
-      const text = extractDisplayText(data);
-      if (!text) return;
-      const newMessage = {
-        type: data.type === 'user' ? 'user' : 'assistant',
-        content: text,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, newMessage]);
-      addMessage(session.id, newMessage);
+      const newItems = parseWireEvent(data, new Date());
+      if (newItems.length === 0) return;
+      setItems((prev) => [...prev, ...newItems]);
+      // If a tool_result block came through, mark its prompt answered.
+      const blocks = Array.isArray(data?.content?.content) ? data.content.content : [];
+      for (const b of blocks) {
+        if (b?.type === 'tool_result' && b.tool_use_id) {
+          setAnswered((prev) => new Set(prev).add(b.tool_use_id));
+        }
+      }
     },
-    onStatusChange: (status) => {
-      // Update session status in store
-      updateSession(session.id, { status });
-    },
+    onStatusChange: (status) => updateSession(session.id, { status }),
     onPlan: (planData) => {
-      // Add plan to local state and store
       const newPlan: Plan = {
         id: planData.planId || Date.now(),
         sessionId: session.id,
@@ -103,52 +161,40 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
   });
 
   useEffect(() => {
-    // Auto-scroll to bottom
     if (terminalRef.current) {
       terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [items]);
 
   useEffect(() => {
-    // Cargar planes existentes
     const loadPlans = async () => {
       try {
         const response = await api.getSessionPlans(session.id);
-        if (response.success) {
-          setPlans(response.data.plans);
-        }
-      } catch (error) {
-        console.error('Error loading plans:', error);
+        if (response.success) setPlans(response.data.plans);
+      } catch (e) {
+        console.error('Error loading plans:', e);
       }
     };
 
-    // Cargar historial de mensajes desde la DB. Cada row tiene `content` como
-    // JSON string (lo guarda SessionManager.attachPersistence en el backend).
-    // Lo deserializamos y normalizamos con extractDisplayText, igual que los
-    // mensajes que llegan en vivo via WebSocket.
     const loadMessages = async () => {
       try {
         const response = await api.getSessionMessages(session.id, { limit: 500 });
         if (!response.success) return;
-        const restored: any[] = [];
-        for (const row of response.data.messages || []) {
+        const rows = response.data.messages || [];
+        const restored: DisplayItem[] = [];
+        for (const row of rows) {
           let content: any = row.content;
           if (typeof content === 'string') {
-            try { content = JSON.parse(content); } catch { /* keep as string */ }
+            try { content = JSON.parse(content); } catch { /* keep */ }
           }
-          // Reconstruct the wire-shape that extractDisplayText expects.
           const wire = { type: row.type, content };
-          const text = extractDisplayText(wire);
-          if (!text) continue;
-          restored.push({
-            type: row.type === 'user' ? 'user' : 'assistant',
-            content: text,
-            timestamp: row.createdAt ? new Date(row.createdAt) : new Date(),
-          });
+          const ts = row.createdAt ? new Date(row.createdAt) : new Date();
+          restored.push(...parseWireEvent(wire, ts));
         }
-        setMessages(restored);
-      } catch (error) {
-        console.error('Error loading messages:', error);
+        setItems(restored);
+        setAnswered(answeredIdsFromHistory(rows));
+      } catch (e) {
+        console.error('Error loading messages:', e);
       }
     };
 
@@ -158,40 +204,37 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
 
   const handleSend = () => {
     if (!input.trim()) return;
-
-    // Add user message to UI immediately
-    const userMessage = {
-      type: 'user',
-      content: input,
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, userMessage]);
-    addMessage(session.id, userMessage);
-
-    // Send via WebSocket
+    setItems((prev) => [
+      ...prev,
+      { kind: 'text', role: 'user', text: input, timestamp: new Date() },
+    ]);
     sendMessage(input);
     setInput('');
   };
 
-  const handleInterrupt = () => {
-    // Send interrupt via WebSocket
-    interrupt();
+  const handleAnswer = (toolUseId: string, answer: string) => {
+    sendToolResult(toolUseId, answer);
+    setAnswered((prev) => new Set(prev).add(toolUseId));
+    // Echo the user's choice in the timeline so the conversation reads naturally.
+    setItems((prev) => [
+      ...prev,
+      { kind: 'text', role: 'user', text: answer, timestamp: new Date() },
+    ]);
   };
+
+  const handleInterrupt = () => interrupt();
 
   const handleApprovePlan = async (plan: Plan) => {
     setIsProcessing(true);
     try {
       await api.approvePlan(plan.id);
-      // Actualizar estado del plan localmente
       setPlans((prev) =>
         prev.map((p) =>
-          p.id === plan.id
-            ? { ...p, status: 'approved' as const, approvedAt: new Date() }
-            : p
+          p.id === plan.id ? { ...p, status: 'approved' as const, approvedAt: new Date() } : p
         )
       );
-    } catch (error) {
-      console.error('Error approving plan:', error);
+    } catch (e) {
+      console.error('Error approving plan:', e);
     } finally {
       setIsProcessing(false);
     }
@@ -201,42 +244,32 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
     setIsProcessing(true);
     try {
       await api.rejectPlan(plan.id);
-      // Actualizar estado del plan localmente
       setPlans((prev) =>
         prev.map((p) => (p.id === plan.id ? { ...p, status: 'rejected' as const } : p))
       );
-    } catch (error) {
-      console.error('Error rejecting plan:', error);
+    } catch (e) {
+      console.error('Error rejecting plan:', e);
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const handleEditPlan = (plan: Plan) => {
-    setEditingPlan(plan);
-  };
+  const handleEditPlan = (plan: Plan) => setEditingPlan(plan);
 
   const handleSavePlan = async (content: string) => {
     if (!editingPlan) return;
-
     try {
       await api.updatePlan(editingPlan.id, content);
-      // Actualizar plan localmente
-      setPlans((prev) =>
-        prev.map((p) => (p.id === editingPlan.id ? { ...p, content } : p))
-      );
+      setPlans((prev) => prev.map((p) => (p.id === editingPlan.id ? { ...p, content } : p)));
       setEditingPlan(null);
-    } catch (error) {
-      console.error('Error saving plan:', error);
+    } catch (e) {
+      console.error('Error saving plan:', e);
     }
   };
 
-  const handleCancelEdit = () => {
-    setEditingPlan(null);
-  };
+  const handleCancelEdit = () => setEditingPlan(null);
 
-  // Obtener el plan más reciente pendiente
-  const currentPlan = plans.find((p) => p.status === 'pending');
+  const currentPlan = useMemo(() => plans.find((p) => p.status === 'pending'), [plans]);
 
   return (
     <div className="flex h-[600px] flex-col rounded-lg border border-border bg-card">
@@ -245,22 +278,14 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
         <div className="flex items-center gap-2">
           <StatusBadge status={session.status} />
           <div>
-            <h3 className="font-medium">
-              {session.name || session.id.slice(0, 8)}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {session.permissionMode}
-            </p>
+            <h3 className="font-medium">{session.name || session.id.slice(0, 8)}</h3>
+            <p className="text-xs text-muted-foreground">{session.permissionMode}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* WebSocket Connection Status */}
           <div
-            className={cn(
-              'h-2 w-2 rounded-full',
-              isConnected ? 'bg-green-500' : 'bg-red-500'
-            )}
+            className={cn('h-2 w-2 rounded-full', isConnected ? 'bg-green-500' : 'bg-red-500')}
             title={isConnected ? 'WebSocket Connected' : 'WebSocket Disconnected'}
           />
           {error && (
@@ -276,11 +301,7 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
             <Square className="h-4 w-4" />
           </button>
           {onClose && (
-            <button
-              onClick={onClose}
-              className="rounded-md p-1.5 hover:bg-accent"
-              title="Cerrar"
-            >
+            <button onClick={onClose} className="rounded-md p-1.5 hover:bg-accent" title="Cerrar">
               <X className="h-4 w-4" />
             </button>
           )}
@@ -292,27 +313,37 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
         ref={terminalRef}
         className="flex-1 overflow-auto bg-black p-4 font-mono text-sm text-green-400"
       >
-        {messages.length === 0 ? (
+        {items.length === 0 ? (
           <div className="flex h-full items-center justify-center text-gray-500">
             Envía un mensaje para empezar...
           </div>
         ) : (
           <div className="space-y-2">
-            {messages.map((msg, i) => (
-              <div key={i}>
-                <span className="text-gray-400">
-                  [{msg.timestamp.toLocaleTimeString()}]
-                </span>{' '}
-                <span
-                  className={cn(
-                    msg.type === 'user' ? 'text-blue-400' : 'text-green-400'
-                  )}
-                >
-                  {msg.type === 'user' ? '>' : '<'}
-                </span>{' '}
-                {msg.content}
-              </div>
-            ))}
+            {items.map((it, i) => {
+              if (it.kind === 'text') {
+                return (
+                  <div key={i}>
+                    <span className="text-gray-400">[{it.timestamp.toLocaleTimeString()}]</span>{' '}
+                    <span className={it.role === 'user' ? 'text-blue-400' : 'text-green-400'}>
+                      {it.role === 'user' ? '>' : '<'}
+                    </span>{' '}
+                    {it.text}
+                  </div>
+                );
+              }
+              // ask kind
+              const isAnswered = answered.has(it.toolUseId);
+              return (
+                <AskPrompt
+                  key={i}
+                  toolUseId={it.toolUseId}
+                  questions={it.questions}
+                  timestamp={it.timestamp}
+                  answered={isAnswered}
+                  onAnswer={handleAnswer}
+                />
+              );
+            })}
           </div>
         )}
       </div>
@@ -321,11 +352,7 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
       {(currentPlan || editingPlan) && (
         <div className="border-t border-border p-4">
           {editingPlan ? (
-            <PlanEditor
-              plan={editingPlan}
-              onSave={handleSavePlan}
-              onCancel={handleCancelEdit}
-            />
+            <PlanEditor plan={editingPlan} onSave={handleSavePlan} onCancel={handleCancelEdit} />
           ) : currentPlan ? (
             <>
               <PlanViewer plan={currentPlan} />
@@ -366,6 +393,113 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
             <Send className="h-4 w-4" />
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ----- AskPrompt subcomponent -------------------------------------------
+
+function AskPrompt({
+  toolUseId,
+  questions,
+  timestamp,
+  answered,
+  onAnswer,
+}: {
+  toolUseId: string;
+  questions: AskQuestion[];
+  timestamp: Date;
+  answered: boolean;
+  onAnswer: (toolUseId: string, answer: string) => void;
+}) {
+  // Per-question selection state (multi-select supported).
+  const [selections, setSelections] = useState<Record<number, string[]>>({});
+  const [otherText, setOtherText] = useState<Record<number, string>>({});
+
+  const toggle = (qIdx: number, label: string, multi: boolean) => {
+    setSelections((prev) => {
+      const cur = prev[qIdx] ?? [];
+      if (!multi) return { ...prev, [qIdx]: [label] };
+      return cur.includes(label)
+        ? { ...prev, [qIdx]: cur.filter((l) => l !== label) }
+        : { ...prev, [qIdx]: [...cur, label] };
+    });
+  };
+
+  const submit = () => {
+    // Build the answer payload mirroring AskUserQuestion's expected shape.
+    const answers: Record<string, string> = {};
+    questions.forEach((q, qIdx) => {
+      const picks = selections[qIdx] ?? [];
+      const extra = otherText[qIdx]?.trim();
+      const labels = [...picks];
+      if (extra) labels.push(`Other: ${extra}`);
+      answers[q.question] = labels.join(', ');
+    });
+    onAnswer(toolUseId, JSON.stringify({ answers }));
+  };
+
+  if (answered) {
+    return (
+      <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+        <span className="text-gray-400">[{timestamp.toLocaleTimeString()}]</span> Pregunta respondida.
+      </div>
+    );
+  }
+
+  const allAnswered = questions.every((_, i) => (selections[i]?.length ?? 0) > 0 || (otherText[i]?.trim()?.length ?? 0) > 0);
+
+  return (
+    <div className="rounded-lg border border-blue-500/40 bg-blue-950/30 p-3 text-sm font-sans text-foreground">
+      <div className="mb-2 text-xs text-blue-300">
+        [{timestamp.toLocaleTimeString()}] Claude necesita tu decisión:
+      </div>
+      <div className="space-y-3">
+        {questions.map((q, qIdx) => (
+          <div key={qIdx} className="space-y-2">
+            <div className="font-medium">
+              {q.header && <span className="mr-2 rounded bg-blue-500/20 px-1.5 py-0.5 text-xs text-blue-300">{q.header}</span>}
+              {q.question}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {q.options.map((opt) => {
+                const picked = (selections[qIdx] ?? []).includes(opt.label);
+                return (
+                  <button
+                    key={opt.label}
+                    onClick={() => toggle(qIdx, opt.label, !!q.multiSelect)}
+                    className={cn(
+                      'rounded-md border px-3 py-1.5 text-left text-xs transition-colors',
+                      picked
+                        ? 'border-blue-400 bg-blue-500/30 text-blue-100'
+                        : 'border-border bg-background hover:border-blue-400/50'
+                    )}
+                    title={opt.description}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="text"
+              placeholder="Otra (opcional)"
+              value={otherText[qIdx] ?? ''}
+              onChange={(e) => setOtherText((prev) => ({ ...prev, [qIdx]: e.target.value }))}
+              className="w-full rounded-md border border-input bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex justify-end">
+        <button
+          onClick={submit}
+          disabled={!allAnswered}
+          className="rounded-md bg-blue-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-600 disabled:opacity-50"
+        >
+          Enviar respuesta
+        </button>
       </div>
     </div>
   );

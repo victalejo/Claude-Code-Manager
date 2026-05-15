@@ -55,6 +55,29 @@ export class ClaudeSession extends EventEmitter {
     this.writeUserMessage(message);
   }
 
+  /**
+   * Reply to a tool_use that requires user input (e.g. AskUserQuestion).
+   * Sent as a user message containing a tool_result block, per the Claude
+   * tool-use protocol.
+   */
+  async sendToolResult(toolUseId: string, content: string): Promise<void> {
+    if (!this.isProcessAlive()) {
+      this.spawnClaude();
+    }
+    this.setStatus('running');
+    if (!this.process?.stdin || this.process.stdin.destroyed) return;
+    const event = {
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: toolUseId, content },
+        ],
+      },
+    };
+    this.process.stdin.write(JSON.stringify(event) + '\n');
+  }
+
   interrupt(): void {
     if (this.process) {
       this.process.kill('SIGINT');

@@ -155,6 +155,14 @@ export function useWebSocket({
     send('session:send', { sessionId, message });
   }, [sessionId, send]);
 
+  const sendToolResult = useCallback((toolUseId: string, content: string) => {
+    if (!sessionId) {
+      console.error('No session ID provided');
+      return;
+    }
+    send('session:toolResult', { sessionId, toolUseId, content });
+  }, [sessionId, send]);
+
   const interrupt = useCallback(() => {
     if (!sessionId) {
       console.error('No session ID provided');
@@ -177,6 +185,7 @@ export function useWebSocket({
     subscribe,
     unsubscribe,
     sendMessage,
+    sendToolResult,
     interrupt,
     switchMode,
   };
