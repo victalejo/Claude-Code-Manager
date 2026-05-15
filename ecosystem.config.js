@@ -21,8 +21,11 @@ module.exports = {
     {
       name: 'claude-manager-web',
       cwd: '/home/victalejo/Claude-Code-Manager/apps/web',
-      script: 'bun',
-      args: 'run start',
+      // Use Node (not Bun) to run Next — `next start` uses Node-internal APIs that
+      // crash under Bun's runtime with "Cannot read properties of undefined (reading 'bind')".
+      script: 'node_modules/.bin/next',
+      args: 'start',
+      interpreter: '/home/victalejo/.nvm/versions/node/v25.9.0/bin/node',
       env: {
         PORT: 3000,
         NODE_ENV: 'production',
