@@ -283,7 +283,7 @@ export interface SessionInfo {
   claudeSessionId?: string;
 }
 
-export interface SessionStats {
+export interface SessionManagerStats {
   total: number;
   running: number;
   idle: number;

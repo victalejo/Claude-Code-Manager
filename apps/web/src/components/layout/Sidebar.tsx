@@ -18,6 +18,7 @@ import {
 import type { Project, Session } from '@claude-manager/shared';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import { useSessionStore } from '@/stores/sessionStore';
 
 export function Sidebar() {
   const { user, logout } = useAuth();
@@ -31,6 +32,16 @@ export function Sidebar() {
   >({});
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
+  const addSessionToStore = useSessionStore((s) => s.addSession);
+  const setActive = useSessionStore((s) => s.setActive);
+  const setSelected = useSessionStore((s) => s.setSelected);
+  const selectedSessionId = useSessionStore((s) => s.selectedSessionId);
+
+  const openSession = (session: Session) => {
+    addSessionToStore(session);
+    setActive(session.id);
+    setSelected(session.id);
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -118,7 +129,7 @@ export function Sidebar() {
     const name = prompt('Nombre de sesión (opcional):');
 
     try {
-      await api.createSession(projectId, {
+      const created = await api.createSession(projectId, {
         name: name || undefined,
         permissionMode: 'plan',
       });
@@ -130,6 +141,11 @@ export function Sidebar() {
           ...prev,
           [projectId]: response.data.sessions,
         }));
+      }
+
+      // Auto-open the newly created session
+      if (created?.success && created.data) {
+        openSession(created.data as Session);
       }
     } catch (error) {
       console.error('Error creating session:', error);
@@ -249,17 +265,23 @@ export function Sidebar() {
                           </p>
                         ) : (
                           <div className="space-y-1">
-                            {sessions.map((session) => (
-                              <div
-                                key={session.id}
-                                className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-accent"
-                              >
-                                <StatusBadge status={session.status} />
-                                <span className="text-sm">
-                                  {session.name || session.id.slice(0, 8)}
-                                </span>
-                              </div>
-                            ))}
+                            {sessions.map((session) => {
+                              const isSelected = session.id === selectedSessionId;
+                              return (
+                                <button
+                                  key={session.id}
+                                  onClick={() => openSession(session)}
+                                  className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-accent ${
+                                    isSelected ? 'bg-accent' : ''
+                                  }`}
+                                >
+                                  <StatusBadge status={session.status} />
+                                  <span className="text-sm">
+                                    {session.name || session.id.slice(0, 8)}
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                       </div>

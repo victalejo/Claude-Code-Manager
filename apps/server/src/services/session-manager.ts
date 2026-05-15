@@ -1,234 +1,87 @@
 import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
+import { eq } from 'drizzle-orm';
 import type {
   SessionConfig,
   SessionInfo,
-  SessionStats,
+  SessionManagerStats,
   SessionStatus,
-  ClaudeStreamEvent,
+  PermissionMode,
 } from '@claude-manager/shared';
+import { db } from '../db';
+import { sessions as sessionsTable, projects as projectsTable } from '../db/schema';
+
+// PermissionMode values defined in the shared types vs what the Claude CLI accepts.
+// 'manual' is our own label; the CLI's closest equivalent is 'default' (asks per tool).
+const CLI_PERMISSION_MODE: Record<PermissionMode, string> = {
+  plan: 'plan',
+  acceptEdits: 'acceptEdits',
+  manual: 'default',
+};
+
+interface ClaudeSessionInit extends SessionConfig {
+  claudeSessionId?: string | null;
+}
 
 export class ClaudeSession extends EventEmitter {
   private process: ChildProcess | null = null;
   private claudeSessionId: string | null = null;
+  private stdoutBuffer: string = '';
   public status: SessionStatus = 'idle';
   private currentPlanContent: string = '';
   private isInPlanMode: boolean = false;
+  // If switchMode is called mid-turn, we defer the actual respawn until the
+  // current turn finishes (so the user doesn't lose the in-flight assistant reply).
+  private pendingMode: PermissionMode | null = null;
 
-  constructor(public config: SessionConfig) {
+  constructor(public config: SessionConfig, init?: { claudeSessionId?: string | null }) {
     super();
-  }
-
-  async start(initialPrompt: string): Promise<void> {
-    const args = this.buildArgs(initialPrompt);
-
-    this.process = spawn('claude', args, {
-      cwd: this.config.projectPath,
-      env: { ...process.env },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-
-    this.status = 'running';
-    this.emit('status', this.status);
-
-    // Procesar stdout línea por línea (stream-json)
-    let buffer = '';
-    this.process.stdout?.on('data', (chunk) => {
-      buffer += chunk.toString();
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (line.trim()) {
-          this.processLine(line);
-        }
-      }
-    });
-
-    this.process.stderr?.on('data', (data) => {
-      this.emit('error', { error: data.toString() });
-    });
-
-    this.process.on('exit', (code) => {
-      this.status = code === 0 ? 'idle' : 'error';
-      this.emit('status', this.status);
-      this.emit('exit', code);
-    });
-  }
-
-  private buildArgs(prompt: string): string[] {
-    const args = [
-      '-p',
-      prompt,
-      '--output-format',
-      'stream-json',
-      '--permission-mode',
-      this.config.permissionMode,
-    ];
-
-    if (this.config.allowedTools.length > 0) {
-      args.push('--allowedTools', this.config.allowedTools.join(','));
+    if (init?.claudeSessionId) {
+      this.claudeSessionId = init.claudeSessionId;
     }
-
-    if (this.claudeSessionId) {
-      args.push('--resume', this.claudeSessionId);
-    }
-
-    return args;
-  }
-
-  private processLine(line: string): void {
-    try {
-      const event: ClaudeStreamEvent = JSON.parse(line);
-
-      // Capturar session_id de Claude
-      if (event.session_id) {
-        this.claudeSessionId = event.session_id;
-      }
-
-      // Emitir eventos según tipo
-      switch (event.type) {
-        case 'assistant':
-          this.detectPlanContent(event.message);
-          this.emit('output', { type: 'assistant', content: event.message });
-          break;
-        case 'user':
-          this.emit('output', { type: 'user', content: event.message });
-          break;
-        case 'tool_use':
-          this.detectPlanMode(event);
-          this.emit('output', { type: 'tool_use', content: event });
-          break;
-        case 'tool_result':
-          this.emit('output', { type: 'tool_result', content: event });
-          break;
-        case 'result':
-          this.emit('result', {
-            content: event.result,
-            costUsd: event.cost_usd,
-            tokens: event.total_tokens,
-          });
-          break;
-      }
-    } catch {
-      // Texto plano, emitir como tal
-      this.emit('output', { type: 'text', content: line });
-    }
-  }
-
-  private detectPlanMode(event: any): void {
-    // Detectar cuando se entra o sale del plan mode
-    if (event.tool_use?.name === 'EnterPlanMode') {
-      this.isInPlanMode = true;
-      this.currentPlanContent = '';
-      this.status = 'planning' as any;
-      this.emit('status', this.status);
-    } else if (event.tool_use?.name === 'ExitPlanMode') {
-      this.isInPlanMode = false;
-      if (this.currentPlanContent.trim()) {
-        this.emit('plan', {
-          content: this.currentPlanContent,
-          status: 'pending',
-        });
-      }
-      this.currentPlanContent = '';
-      this.status = 'running';
-      this.emit('status', this.status);
-    }
-  }
-
-  private detectPlanContent(message: any): void {
-    // Extraer contenido de texto del mensaje
-    const textContent = this.extractTextContent(message);
-
-    if (!textContent) return;
-
-    // Si estamos en plan mode, acumular el contenido
-    if (this.isInPlanMode) {
-      this.currentPlanContent += textContent + '\n';
-    }
-
-    // También detectar planes por patrones de texto (para casos sin EnterPlanMode)
-    if (this.isPlanLikeContent(textContent)) {
-      // Si parece un plan pero no estamos en plan mode, crear uno
-      if (!this.isInPlanMode) {
-        this.emit('plan', {
-          content: textContent,
-          status: 'pending',
-        });
-      }
-    }
-  }
-
-  private extractTextContent(message: any): string {
-    if (typeof message === 'string') {
-      return message;
-    }
-
-    if (message?.content) {
-      if (Array.isArray(message.content)) {
-        return message.content
-          .filter((item: any) => item.type === 'text')
-          .map((item: any) => item.text)
-          .join('\n');
-      } else if (typeof message.content === 'string') {
-        return message.content;
-      }
-    }
-
-    return '';
-  }
-
-  private isPlanLikeContent(text: string): boolean {
-    // Detectar si el texto parece un plan basado en patrones
-    const planPatterns = [
-      /^##?\s+(Plan|Implementation Plan|Approach|Strategy)/im,
-      /^##?\s+Steps?:/im,
-      /^##?\s+Phase\s+\d+/im,
-      /^-\s+\[\s*[x ]\s*\]/im, // Checkboxes
-    ];
-
-    return planPatterns.some(pattern => pattern.test(text));
   }
 
   async sendMessage(message: string): Promise<void> {
-    if (!this.process || this.status !== 'running') {
-      // Iniciar nueva ejecución con el mensaje
-      await this.start(message);
-      return;
+    if (!this.isProcessAlive()) {
+      this.spawnClaude();
     }
-
-    // Input bidireccional via stdin
-    const input = JSON.stringify({
-      type: 'user',
-      message: {
-        role: 'user',
-        content: [{ type: 'text', text: message }],
-      },
-    });
-
-    this.process.stdin?.write(input + '\n');
+    this.setStatus('running');
+    this.writeUserMessage(message);
   }
 
   interrupt(): void {
     if (this.process) {
       this.process.kill('SIGINT');
-      this.status = 'paused';
-      this.emit('status', this.status);
     }
   }
 
   kill(): void {
     if (this.process) {
       this.process.kill('SIGTERM');
-      this.process = null;
-      this.status = 'idle';
     }
+    this.process = null;
+    this.pendingMode = null;
+    this.setStatus('idle');
   }
 
-  switchMode(newMode: 'plan' | 'acceptEdits'): void {
-    this.config.permissionMode = newMode;
-    // El nuevo modo se aplicará en el próximo mensaje
+  switchMode(newMode: PermissionMode): void {
+    if (this.config.permissionMode === newMode && !this.pendingMode) return;
+
+    if (!this.isProcessAlive()) {
+      // Nothing in-flight; the new mode applies on the next sendMessage spawn.
+      this.config.permissionMode = newMode;
+      this.pendingMode = null;
+      return;
+    }
+
+    if (this.status === 'running') {
+      // Mid-turn: queue the change. We'll respawn after the current 'result' arrives.
+      this.pendingMode = newMode;
+      return;
+    }
+
+    // Process is alive but idle (between turns). Apply immediately.
+    this.applyModeChange(newMode);
   }
 
   getInfo(): SessionInfo {
@@ -239,17 +92,181 @@ export class ClaudeSession extends EventEmitter {
       status: this.status,
       mode: this.config.permissionMode,
       pid: this.process?.pid,
-      claudeSessionId: this.claudeSessionId,
+      claudeSessionId: this.claudeSessionId ?? undefined,
     };
+  }
+
+  private applyModeChange(newMode: PermissionMode): void {
+    this.config.permissionMode = newMode;
+    this.pendingMode = null;
+    if (this.process) {
+      this.process.kill('SIGTERM');
+      this.process = null;
+      this.setStatus('idle');
+    }
+  }
+
+  private isProcessAlive(): boolean {
+    return this.process !== null
+      && this.process.exitCode === null
+      && this.process.signalCode === null;
+  }
+
+  private spawnClaude(): void {
+    const args = this.buildArgs();
+
+    this.process = spawn('claude', args, {
+      cwd: this.config.projectPath,
+      env: { ...process.env },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    this.stdoutBuffer = '';
+
+    this.process.stdout?.on('data', (chunk: Buffer) => {
+      this.stdoutBuffer += chunk.toString();
+      let newlineIdx: number;
+      while ((newlineIdx = this.stdoutBuffer.indexOf('\n')) !== -1) {
+        const line = this.stdoutBuffer.slice(0, newlineIdx);
+        this.stdoutBuffer = this.stdoutBuffer.slice(newlineIdx + 1);
+        if (line.trim()) this.processLine(line);
+      }
+    });
+
+    this.process.stderr?.on('data', (data: Buffer) => {
+      this.emit('error', { error: data.toString() });
+    });
+
+    this.process.on('exit', (code, signal) => {
+      const intentional = signal === 'SIGINT' || signal === 'SIGTERM';
+      this.setStatus(intentional ? 'paused' : code === 0 ? 'idle' : 'error');
+      this.emit('exit', code);
+      this.process = null;
+    });
+
+    this.process.on('error', (err) => {
+      this.emit('error', { error: err.message });
+    });
+  }
+
+  private buildArgs(): string[] {
+    const args = [
+      '-p',
+      '--input-format', 'stream-json',
+      '--output-format', 'stream-json',
+      '--verbose',
+      '--permission-mode', CLI_PERMISSION_MODE[this.config.permissionMode],
+    ];
+
+    if (this.config.allowedTools.length > 0) {
+      args.push('--allowedTools', this.config.allowedTools.join(' '));
+    }
+
+    if (this.claudeSessionId) {
+      args.push('--resume', this.claudeSessionId);
+    }
+
+    return args;
+  }
+
+  private writeUserMessage(text: string): void {
+    if (!this.process?.stdin || this.process.stdin.destroyed) return;
+    const event = {
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [{ type: 'text', text }],
+      },
+    };
+    this.process.stdin.write(JSON.stringify(event) + '\n');
+  }
+
+  private processLine(line: string): void {
+    let event: any;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      this.emit('output', { type: 'text', content: line });
+      return;
+    }
+
+    if (event.session_id) {
+      this.claudeSessionId = event.session_id;
+    }
+
+    switch (event.type) {
+      case 'assistant':
+        this.handleAssistantMessage(event.message);
+        break;
+      case 'user':
+        this.emit('output', { type: 'user', content: event.message });
+        break;
+      case 'result': {
+        const usage = event.usage ?? {};
+        const tokens = (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0);
+        this.emit('result', {
+          content: event.result,
+          costUsd: event.total_cost_usd ?? event.cost_usd ?? 0,
+          tokens,
+        });
+        // Turn finished; the process stays alive waiting for the next user input.
+        this.setStatus('idle');
+        // If a mode switch was queued mid-turn, apply it now.
+        if (this.pendingMode) {
+          this.applyModeChange(this.pendingMode);
+        }
+        break;
+      }
+      // 'system', 'rate_limit_event', etc. — surface as raw output for visibility but ignore for state.
+      default:
+        this.emit('output', { type: 'text', content: event });
+    }
+  }
+
+  private handleAssistantMessage(message: any): void {
+    this.emit('output', { type: 'assistant', content: message });
+
+    const items: any[] = Array.isArray(message?.content) ? message.content : [];
+    for (const item of items) {
+      if (item.type === 'tool_use') {
+        this.handleToolUse(item);
+      } else if (item.type === 'text' && this.isInPlanMode && typeof item.text === 'string') {
+        this.currentPlanContent += item.text + '\n';
+      }
+    }
+  }
+
+  private handleToolUse(tool: any): void {
+    this.emit('output', { type: 'tool_use', content: tool });
+
+    if (tool.name === 'EnterPlanMode') {
+      this.isInPlanMode = true;
+      this.currentPlanContent = '';
+      this.setStatus('running');
+    } else if (tool.name === 'ExitPlanMode') {
+      // ExitPlanMode carries the proposed plan in tool.input.plan.
+      const planText: string = tool.input?.plan ?? this.currentPlanContent;
+      if (planText.trim()) {
+        this.emit('plan', { content: planText, status: 'pending' });
+      }
+      this.currentPlanContent = '';
+      this.isInPlanMode = false;
+    }
+  }
+
+  private setStatus(s: SessionStatus): void {
+    if (this.status !== s) {
+      this.status = s;
+      this.emit('status', this.status);
+    }
   }
 }
 
-// Manager global de sesiones
 export class SessionManager {
   private sessions = new Map<string, ClaudeSession>();
 
-  create(config: SessionConfig): ClaudeSession {
-    const session = new ClaudeSession(config);
+  create(config: SessionConfig, init?: { claudeSessionId?: string | null }): ClaudeSession {
+    const session = new ClaudeSession(config, init);
     this.sessions.set(config.id, session);
     return session;
   }
@@ -276,7 +293,7 @@ export class SessionManager {
     return Array.from(this.sessions.values());
   }
 
-  getStats(): SessionStats {
+  getStats(): SessionManagerStats {
     const all = this.getAll();
     return {
       total: all.length,
@@ -284,6 +301,61 @@ export class SessionManager {
       idle: all.filter((s) => s.status === 'idle').length,
       error: all.filter((s) => s.status === 'error').length,
     };
+  }
+
+  /**
+   * Recreate in-memory ClaudeSession shells from sessions persisted in the DB.
+   * The actual claude process is not spawned here — it spawns lazily on the
+   * first sendMessage. Because we preserve claude_session_id, the next spawn
+   * will use --resume to continue the prior conversation.
+   */
+  async hydrate(): Promise<{ hydrated: number; skipped: number }> {
+    const rows = await db
+      .select({
+        id: sessionsTable.id,
+        projectId: sessionsTable.projectId,
+        name: sessionsTable.name,
+        permissionMode: sessionsTable.permissionMode,
+        allowedTools: sessionsTable.allowedTools,
+        claudeSessionId: sessionsTable.claudeSessionId,
+        projectPath: projectsTable.path,
+      })
+      .from(sessionsTable)
+      .leftJoin(projectsTable, eq(sessionsTable.projectId, projectsTable.id))
+      .all();
+
+    let hydrated = 0;
+    let skipped = 0;
+
+    for (const row of rows) {
+      if (!row.projectPath) {
+        skipped++;
+        continue;
+      }
+      if (this.sessions.has(row.id)) {
+        skipped++;
+        continue;
+      }
+
+      const allowedTools: string[] = Array.isArray(row.allowedTools)
+        ? row.allowedTools
+        : [];
+
+      this.create(
+        {
+          id: row.id,
+          projectId: row.projectId,
+          projectPath: row.projectPath,
+          name: row.name ?? undefined,
+          permissionMode: (row.permissionMode as PermissionMode) ?? 'plan',
+          allowedTools,
+        },
+        { claudeSessionId: row.claudeSessionId ?? null }
+      );
+      hydrated++;
+    }
+
+    return { hydrated, skipped };
   }
 }
 

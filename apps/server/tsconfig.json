@@ -12,8 +12,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "outDir": "./dist",
-    "rootDir": "./src",
-    "baseUrl": ".",
+    "rootDir": "../..",
     "paths": {
       "@/*": ["./src/*"],
       "@claude-manager/shared": ["../../packages/shared/src"]

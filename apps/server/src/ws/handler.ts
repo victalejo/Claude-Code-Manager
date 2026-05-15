@@ -1,8 +1,9 @@
 import type { ServerWebSocket } from 'bun';
+import { eq } from 'drizzle-orm';
 import { sessionManager } from '../services/session-manager';
 import { db } from '../db';
 import { messages, plans } from '../db/schema';
-import type { ClientEvents, ServerEvents } from '@claude-manager/shared';
+import type { ClientEvents, ServerEvents, PermissionMode } from '@claude-manager/shared';
 
 type WSData = {
   subscribedSessions: Set<string>;
@@ -252,7 +253,7 @@ function handleInterrupt(ws: ServerWebSocket<WSData>, sessionId: string) {
 function handleSwitchMode(
   ws: ServerWebSocket<WSData>,
   sessionId: string,
-  mode: 'plan' | 'acceptEdits'
+  mode: PermissionMode
 ) {
   const session = sessionManager.get(sessionId);
   if (!session) {
@@ -284,7 +285,7 @@ async function handlePlanApprove(
         status: 'approved',
         approvedAt: new Date(),
       })
-      .where((p: any) => p.id.eq(planId));
+      .where(eq(plans.id, planId));
 
     // Enviar confirmación al cliente
     ws.send(
@@ -328,7 +329,7 @@ async function handlePlanReject(
       .set({
         status: 'rejected',
       })
-      .where((p: any) => p.id.eq(planId));
+      .where(eq(plans.id, planId));
 
     // Enviar confirmación al cliente
     ws.send(

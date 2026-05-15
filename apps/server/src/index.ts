@@ -13,6 +13,11 @@ import authRoutes from './routes/auth';
 import setupRoutes from './routes/setup';
 import { authMiddleware } from './middleware/auth';
 import { handleWebSocket, handleWebSocketClose } from './ws/handler';
+import { sessionManager } from './services/session-manager';
+
+type WSData = {
+  subscribedSessions: Set<string>;
+};
 
 const app = new Hono();
 
@@ -25,6 +30,7 @@ app.use(
       'http://localhost:3000',
       'http://localhost:3001',
       'https://desarrollo.victalejo.dev',
+      'https://code.victalejo.dev',
     ],
     credentials: true,
   })
@@ -66,23 +72,35 @@ const PORT = process.env.PORT || 3001;
 // Inicializar DB
 await initDb();
 
+// Rehidratar sesiones desde la DB para que sobrevivan reinicios del backend.
+// El proceso `claude` no resucita aquí — se respawnea en el próximo sendMessage,
+// y como guardamos el claude_session_id en DB, --resume continúa la conversación.
+const hydrationResult = await sessionManager.hydrate();
+console.log(`📦 Hydrated sessions: ${hydrationResult.hydrated} (skipped ${hydrationResult.skipped})`);
+
 // Servidor con WebSocket
-const server = Bun.serve({
-  port: PORT,
-  fetch: app.fetch,
+const server = Bun.serve<WSData, never>({
+  port: Number(PORT),
+  fetch(req, srv) {
+    const url = new URL(req.url);
+    if (url.pathname === '/ws') {
+      // Bun's WS upgrade — must attach the per-connection data here.
+      const ok = srv.upgrade(req, { data: { subscribedSessions: new Set<string>() } });
+      if (ok) return;
+      return new Response('WebSocket upgrade failed', { status: 400 });
+    }
+    return app.fetch(req);
+  },
   websocket: {
     message: (ws, message) => {
       handleWebSocket(ws, message.toString());
     },
-    open: (ws) => {
+    open: () => {
       console.log('WebSocket client connected');
     },
     close: (ws) => {
       console.log('WebSocket client disconnected');
       handleWebSocketClose(ws);
-    },
-    error: (ws, error) => {
-      console.error('WebSocket error:', error);
     },
   },
 });

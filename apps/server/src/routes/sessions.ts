@@ -19,7 +19,7 @@ app.post('/:projectId/sessions', async (c) => {
   const projectId = c.req.param('projectId');
   const body: CreateSessionDto = await c.req.json();
 
-  const project = await db.select().from(projects).where(eq(projects.id, projectId)).get();
+  const project = (await db.select().from(projects).where(eq(projects.id, projectId)))[0];
 
   if (!project) {
     return c.json({
@@ -90,7 +90,7 @@ app.post('/:projectId/sessions', async (c) => {
 app.get('/:id', async (c) => {
   const id = c.req.param('id');
 
-  const session = await db.select().from(sessions).where(eq(sessions.id, id)).get();
+  const session = (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
 
   if (!session) {
     return c.json({
@@ -116,7 +116,7 @@ app.put('/:id', async (c) => {
   const id = c.req.param('id');
   const body: UpdateSessionDto = await c.req.json();
 
-  const session = await db.select().from(sessions).where(eq(sessions.id, id)).get();
+  const session = (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
 
   if (!session) {
     return c.json({
@@ -140,7 +140,7 @@ app.put('/:id', async (c) => {
     activeSession?.switchMode(body.permissionMode);
   }
 
-  const updated = await db.select().from(sessions).where(eq(sessions.id, id)).get();
+  const updated = (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
 
   return c.json({
     success: true,
@@ -152,7 +152,7 @@ app.put('/:id', async (c) => {
 app.delete('/:id', async (c) => {
   const id = c.req.param('id');
 
-  const session = await db.select().from(sessions).where(eq(sessions.id, id)).get();
+  const session = (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
 
   if (!session) {
     return c.json({

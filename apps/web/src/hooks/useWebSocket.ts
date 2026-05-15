@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import type { Session, Plan } from '@claude-manager/shared';
+import type { Session } from '@claude-manager/shared';
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:3001';
+const WS_BASE = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:3001';
+const WS_URL = `${WS_BASE.replace(/\/$/, '')}/ws`;
 
 interface WebSocketMessage {
   type: string;
@@ -24,8 +25,17 @@ export function useWebSocket({
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const reconnectAttempts = useRef(0);
+
+  // Hold the latest callbacks in refs so identity changes in the parent don't
+  // recreate the WebSocket. Without this the effect reconnects on every render.
+  const onMessageRef = useRef(onMessage);
+  const onStatusChangeRef = useRef(onStatusChange);
+  const onPlanRef = useRef(onPlan);
+  useEffect(() => { onMessageRef.current = onMessage; }, [onMessage]);
+  useEffect(() => { onStatusChangeRef.current = onStatusChange; }, [onStatusChange]);
+  useEffect(() => { onPlanRef.current = onPlan; }, [onPlan]);
 
   const connect = useCallback(() => {
     try {
@@ -38,39 +48,31 @@ export function useWebSocket({
         setError(null);
         reconnectAttempts.current = 0;
 
-        // Subscribe to session if provided
         if (sessionId) {
-          ws.send(
-            JSON.stringify({
-              type: 'session:subscribe',
-              payload: { sessionId },
-            })
-          );
+          ws.send(JSON.stringify({
+            type: 'session:subscribe',
+            payload: { sessionId },
+          }));
         }
       };
 
       ws.onmessage = (event) => {
         try {
           const message: WebSocketMessage = JSON.parse(event.data);
-
           switch (message.type) {
             case 'session:output':
-              onMessage?.(message.payload);
+              onMessageRef.current?.(message.payload);
               break;
-
             case 'session:status':
-              onStatusChange?.(message.payload.status);
+              onStatusChangeRef.current?.(message.payload.status);
               break;
-
             case 'session:plan':
-              onPlan?.(message.payload);
+              onPlanRef.current?.(message.payload);
               break;
-
             case 'session:error':
               console.error('Session error:', message.payload);
               setError(new Error(message.payload.error));
               break;
-
             default:
               console.log('WebSocket message:', message);
           }
@@ -89,7 +91,6 @@ export function useWebSocket({
         setIsConnected(false);
         wsRef.current = null;
 
-        // Reconnect with exponential backoff
         if (reconnectAttempts.current < 5) {
           const delay = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000);
           console.log(`Reconnecting in ${delay}ms...`);
@@ -103,30 +104,29 @@ export function useWebSocket({
       console.error('Error creating WebSocket:', err);
       setError(err as Error);
     }
-  }, [sessionId, onMessage, onStatusChange, onPlan]);
+  }, [sessionId]);
 
   useEffect(() => {
     connect();
-
     return () => {
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
       if (wsRef.current) {
-        // Unsubscribe from session if subscribed
-        if (sessionId) {
+        if (sessionId && wsRef.current.readyState === WebSocket.OPEN) {
           try {
-            wsRef.current.send(
-              JSON.stringify({
-                type: 'session:unsubscribe',
-                payload: { sessionId },
-              })
-            );
-          } catch (err) {
-            // Ignore errors on cleanup
+            wsRef.current.send(JSON.stringify({
+              type: 'session:unsubscribe',
+              payload: { sessionId },
+            }));
+          } catch {
+            // ignore
           }
         }
+        // Prevent the onclose handler from triggering a reconnect.
+        wsRef.current.onclose = null;
         wsRef.current.close();
+        wsRef.current = null;
       }
     };
   }, [connect, sessionId]);

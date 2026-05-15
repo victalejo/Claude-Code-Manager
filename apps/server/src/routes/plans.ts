@@ -29,7 +29,7 @@ app.get('/:sessionId/plans', async (c) => {
 app.get('/:id', async (c) => {
   const id = parseInt(c.req.param('id'));
 
-  const plan = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const plan = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   if (!plan) {
     return c.json({
@@ -49,7 +49,7 @@ app.put('/:id', async (c) => {
   const id = parseInt(c.req.param('id'));
   const body = await c.req.json();
 
-  const plan = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const plan = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   if (!plan) {
     return c.json({
@@ -73,7 +73,7 @@ app.put('/:id', async (c) => {
     })
     .where(eq(plans.id, id));
 
-  const updated = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const updated = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   return c.json({
     success: true,
@@ -85,7 +85,7 @@ app.put('/:id', async (c) => {
 app.post('/:id/approve', async (c) => {
   const id = parseInt(c.req.param('id'));
 
-  const plan = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const plan = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   if (!plan) {
     return c.json({
@@ -102,7 +102,7 @@ app.post('/:id/approve', async (c) => {
     })
     .where(eq(plans.id, id));
 
-  const updated = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const updated = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   return c.json({
     success: true,
@@ -114,7 +114,7 @@ app.post('/:id/approve', async (c) => {
 app.post('/:id/reject', async (c) => {
   const id = parseInt(c.req.param('id'));
 
-  const plan = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const plan = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   if (!plan) {
     return c.json({
@@ -130,7 +130,7 @@ app.post('/:id/reject', async (c) => {
     })
     .where(eq(plans.id, id));
 
-  const updated = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const updated = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   return c.json({
     success: true,
@@ -142,7 +142,7 @@ app.post('/:id/reject', async (c) => {
 app.delete('/:id', async (c) => {
   const id = parseInt(c.req.param('id'));
 
-  const plan = await db.select().from(plans).where(eq(plans.id, id)).get();
+  const plan = (await db.select().from(plans).where(eq(plans.id, id)))[0];
 
   if (!plan) {
     return c.json({

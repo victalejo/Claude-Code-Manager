@@ -73,30 +73,30 @@ export const authService = {
   async verifyTotp(userId: string, token: string) {
     const user = await this.getUserById(userId);
     if (!user || !user.totpSecret) {
-      return { success: false, error: 'Usuario no encontrado' };
+      return { success: false as const, error: 'Usuario no encontrado' };
     }
 
     const valid = totpService.verifyToken(token, user.totpSecret);
     if (!valid) {
-      return { success: false, error: 'Código 2FA inválido' };
+      return { success: false as const, error: 'Código 2FA inválido' };
     }
 
     const tokens = await generateTokens(user.id, user.username);
-    return { success: true, ...tokens };
+    return { success: true as const, ...tokens };
   },
 
   async refreshTokens(refreshToken: string) {
     const payload = await verifyJwt(refreshToken);
     if (!payload || payload.type !== 'refresh') {
-      return { success: false, error: 'Token inválido' };
+      return { success: false as const, error: 'Token inválido' };
     }
 
     const user = await this.getUserById(payload.userId);
     if (!user) {
-      return { success: false, error: 'Usuario no encontrado' };
+      return { success: false as const, error: 'Usuario no encontrado' };
     }
 
     const tokens = await generateTokens(user.id, user.username);
-    return { success: true, ...tokens };
+    return { success: true as const, ...tokens };
   },
 };
