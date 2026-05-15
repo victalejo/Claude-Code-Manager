@@ -17,6 +17,45 @@ interface SessionCardProps {
   onClose?: () => void;
 }
 
+function extractDisplayText(data: any): string {
+  if (!data) return '';
+  // Plain string content (e.g. text events, tool stdout)
+  if (typeof data.content === 'string') return data.content;
+
+  // Assistant messages: content can be an array of {type, text|input|...} blocks.
+  const c = data.content;
+  if (c && Array.isArray(c.content)) {
+    return c.content
+      .map((item: any) => {
+        if (item?.type === 'text') return item.text ?? '';
+        if (item?.type === 'tool_use') {
+          const argsPreview = item.input ? JSON.stringify(item.input).slice(0, 120) : '';
+          return `[tool: ${item.name}${argsPreview ? ` ${argsPreview}` : ''}]`;
+        }
+        if (item?.type === 'tool_result') {
+          const out = typeof item.content === 'string' ? item.content : JSON.stringify(item.content);
+          return out.slice(0, 500);
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  // Tool use/result events emitted standalone.
+  if (data.type === 'tool_use' && c?.name) {
+    const argsPreview = c.input ? JSON.stringify(c.input).slice(0, 120) : '';
+    return `[tool: ${c.name}${argsPreview ? ` ${argsPreview}` : ''}]`;
+  }
+  if (data.type === 'tool_result') {
+    const out = c?.content;
+    if (typeof out === 'string') return out;
+    if (out) return JSON.stringify(out).slice(0, 500);
+  }
+
+  return '';
+}
+
 export function SessionCard({ session, onClose }: SessionCardProps) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<any[]>([]);
@@ -33,10 +72,13 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
   const { isConnected, error, sendMessage, interrupt } = useWebSocket({
     sessionId: session.id,
     onMessage: (data) => {
-      // Add message to local state and store
+      // The server emits different shapes per event type (assistant message,
+      // tool_use, tool_result, plain text). Normalize to a string for display.
+      const text = extractDisplayText(data);
+      if (!text) return;
       const newMessage = {
-        type: 'assistant',
-        content: data.content || data.line || JSON.stringify(data),
+        type: data.type === 'user' ? 'user' : 'assistant',
+        content: text,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, newMessage]);

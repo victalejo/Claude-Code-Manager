@@ -1,0 +1,59 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]:
+          - heading "Proyectos" [level=2] [ref=e6]
+          - button "Nuevo proyecto" [ref=e7] [cursor=pointer]:
+            - img [ref=e8]
+        - generic [ref=e10]:
+          - button "prueba1 idle" [active] [ref=e59] [cursor=pointer]:
+            - img [ref=e60]
+            - img [ref=e15]
+            - generic [ref=e17]: prueba1
+            - generic "idle" [ref=e62]
+          - generic [ref=e63]:
+            - generic [ref=e64]:
+              - button "Refrescar proyecto" [ref=e65] [cursor=pointer]:
+                - img [ref=e66]
+              - button "Nueva sesión" [ref=e71] [cursor=pointer]:
+                - img [ref=e72]
+              - button "Eliminar proyecto" [ref=e74] [cursor=pointer]:
+                - img [ref=e75]
+            - button "idle test" [ref=e80] [cursor=pointer]:
+              - generic "idle" [ref=e81]
+              - generic [ref=e82]: test
+            - paragraph [ref=e84]: esto es una prueba
+      - generic [ref=e19]:
+        - generic [ref=e20]:
+          - img [ref=e22]
+          - generic [ref=e25]: victalejo
+        - button "Cerrar sesión" [ref=e26] [cursor=pointer]:
+          - img [ref=e27]
+    - generic [ref=e30]:
+      - banner [ref=e31]:
+        - generic [ref=e32]:
+          - generic [ref=e33]:
+            - heading "Claude Code Manager" [level=1] [ref=e34]
+            - paragraph [ref=e35]: Gestiona múltiples sesiones en paralelo
+          - generic [ref=e36]:
+            - generic [ref=e37]:
+              - img [ref=e38]
+              - generic [ref=e41]:
+                - generic [ref=e42]: 19%
+                - text: CPU
+            - generic [ref=e43]:
+              - img [ref=e44]
+              - generic [ref=e46]:
+                - generic [ref=e47]: 22%
+                - text: RAM
+            - generic [ref=e48]:
+              - img [ref=e49]
+              - generic [ref=e51]:
+                - generic [ref=e52]: 0/1
+                - text: Sesiones
+      - main [ref=e53]:
+        - generic [ref=e55]:
+          - paragraph [ref=e56]: No hay sesiones activas
+          - paragraph [ref=e57]: Crea un proyecto y una sesión desde el sidebar para empezar
+  - alert [ref=e58]

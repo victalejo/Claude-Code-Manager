@@ -217,9 +217,11 @@ export class ClaudeSession extends EventEmitter {
         }
         break;
       }
-      // 'system', 'rate_limit_event', etc. — surface as raw output for visibility but ignore for state.
+      // 'system', 'rate_limit_event', etc. — these are control/metadata events
+      // from the Claude CLI (init payload, rate-limit notices, etc.). They have
+      // no place in the message stream surfaced to the user, so we drop them.
       default:
-        this.emit('output', { type: 'text', content: event });
+        break;
     }
   }
 
