@@ -47,6 +47,10 @@ app.get('/', (c) => {
 
 // Rutas públicas (sin autenticación)
 app.route('/api/setup', setupRoutes);
+
+// /api/auth/me requires a valid session — must be protected. The other auth
+// routes (login, verify-2fa, refresh, logout) are public.
+app.use('/api/auth/me', authMiddleware);
 app.route('/api/auth', authRoutes);
 
 // Middleware de autenticación para rutas protegidas
