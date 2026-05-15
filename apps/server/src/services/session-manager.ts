@@ -9,7 +9,13 @@ import type {
   PermissionMode,
 } from '@claude-manager/shared';
 import { db } from '../db';
-import { sessions as sessionsTable, projects as projectsTable } from '../db/schema';
+import {
+  sessions as sessionsTable,
+  projects as projectsTable,
+  messages as messagesTable,
+  plans as plansTable,
+} from '../db/schema';
+import { LoggerService } from './logger-service';
 
 // PermissionMode values defined in the shared types vs what the Claude CLI accepts.
 // 'manual' is our own label; the CLI's closest equivalent is 'default' (asks per tool).
@@ -191,7 +197,7 @@ export class ClaudeSession extends EventEmitter {
     }
 
     if (event.session_id) {
-      this.claudeSessionId = event.session_id;
+      this.setClaudeSessionId(event.session_id);
     }
 
     switch (event.type) {
@@ -262,6 +268,13 @@ export class ClaudeSession extends EventEmitter {
       this.emit('status', this.status);
     }
   }
+
+  private setClaudeSessionId(id: string): void {
+    if (this.claudeSessionId !== id) {
+      this.claudeSessionId = id;
+      this.emit('claudeSessionId', id);
+    }
+  }
 }
 
 export class SessionManager {
@@ -270,7 +283,88 @@ export class SessionManager {
   create(config: SessionConfig, init?: { claudeSessionId?: string | null }): ClaudeSession {
     const session = new ClaudeSession(config, init);
     this.sessions.set(config.id, session);
+    this.attachPersistence(session);
     return session;
+  }
+
+  /**
+   * Listeners that persist every meaningful event to the DB regardless of
+   * whether a WebSocket client is currently connected. This is what makes
+   * sessions "keep working" while the user has the web closed: the claude
+   * process keeps running, output streams in, and we save it. When the user
+   * comes back, the SessionCard loads the history from `messages`.
+   *
+   * For 'plan' specifically we re-emit a 'plan-saved' event with the assigned
+   * planId so the WS handler can ship that id to the client (needed for
+   * approve/reject) without doing its own duplicate INSERT.
+   */
+  private attachPersistence(s: ClaudeSession): void {
+    const sid = s.config.id;
+
+    s.on('output', async (data: any) => {
+      try {
+        await db.insert(messagesTable).values({
+          sessionId: sid,
+          type: typeof data?.type === 'string' ? data.type : 'text',
+          content: JSON.stringify(data?.content ?? null) as unknown as any,
+          createdAt: new Date(),
+        });
+      } catch (e) {
+        console.error('[persist] output failed:', e);
+      }
+    });
+
+    s.on('plan', async (planData: any) => {
+      try {
+        const inserted = await db
+          .insert(plansTable)
+          .values({
+            sessionId: sid,
+            content: planData.content,
+            status: planData.status || 'pending',
+            createdAt: new Date(),
+          })
+          .returning();
+        const planId = inserted[0]?.id;
+        s.emit('plan-saved', { ...planData, planId });
+      } catch (e) {
+        console.error('[persist] plan failed:', e);
+      }
+    });
+
+    s.on('status', async (status: SessionStatus) => {
+      try {
+        await db
+          .update(sessionsTable)
+          .set({ status, lastActivity: new Date() })
+          .where(eq(sessionsTable.id, sid));
+      } catch (e) {
+        console.error('[persist] status failed:', e);
+      }
+    });
+
+    s.on('claudeSessionId', async (id: string) => {
+      try {
+        await db
+          .update(sessionsTable)
+          .set({ claudeSessionId: id, lastActivity: new Date() })
+          .where(eq(sessionsTable.id, sid));
+      } catch (e) {
+        console.error('[persist] claudeSessionId failed:', e);
+      }
+    });
+
+    s.on('result', async (data: any) => {
+      try {
+        await LoggerService.updateStats(sid, {
+          tokens: data.tokens,
+          cost: data.costUsd,
+          messages: 1,
+        });
+      } catch (e) {
+        console.error('[persist] result failed:', e);
+      }
+    });
   }
 
   get(id: string): ClaudeSession | undefined {

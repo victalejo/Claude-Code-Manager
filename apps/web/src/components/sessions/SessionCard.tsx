@@ -122,7 +122,38 @@ export function SessionCard({ session, onClose }: SessionCardProps) {
       }
     };
 
+    // Cargar historial de mensajes desde la DB. Cada row tiene `content` como
+    // JSON string (lo guarda SessionManager.attachPersistence en el backend).
+    // Lo deserializamos y normalizamos con extractDisplayText, igual que los
+    // mensajes que llegan en vivo via WebSocket.
+    const loadMessages = async () => {
+      try {
+        const response = await api.getSessionMessages(session.id, { limit: 500 });
+        if (!response.success) return;
+        const restored: any[] = [];
+        for (const row of response.data.messages || []) {
+          let content: any = row.content;
+          if (typeof content === 'string') {
+            try { content = JSON.parse(content); } catch { /* keep as string */ }
+          }
+          // Reconstruct the wire-shape that extractDisplayText expects.
+          const wire = { type: row.type, content };
+          const text = extractDisplayText(wire);
+          if (!text) continue;
+          restored.push({
+            type: row.type === 'user' ? 'user' : 'assistant',
+            content: text,
+            timestamp: row.createdAt ? new Date(row.createdAt) : new Date(),
+          });
+        }
+        setMessages(restored);
+      } catch (error) {
+        console.error('Error loading messages:', error);
+      }
+    };
+
     loadPlans();
+    loadMessages();
   }, [session.id]);
 
   const handleSend = () => {

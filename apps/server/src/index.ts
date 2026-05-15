@@ -17,6 +17,7 @@ import { sessionManager } from './services/session-manager';
 
 type WSData = {
   subscribedSessions: Set<string>;
+  listeners: Map<string, any>;
 };
 
 const app = new Hono();
@@ -89,7 +90,9 @@ const server = Bun.serve<WSData, never>({
     const url = new URL(req.url);
     if (url.pathname === '/ws') {
       // Bun's WS upgrade — must attach the per-connection data here.
-      const ok = srv.upgrade(req, { data: { subscribedSessions: new Set<string>() } });
+      const ok = srv.upgrade(req, {
+        data: { subscribedSessions: new Set<string>(), listeners: new Map<string, any>() },
+      });
       if (ok) return;
       return new Response('WebSocket upgrade failed', { status: 400 });
     }
